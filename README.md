@@ -19,6 +19,7 @@ To move from Ardalis.SmartEnum, see the [migration guide](docs/migration.md).
   * [Target frameworks](#target-frameworks)
 - [Usage](#usage)
   * [Declaration rules](#declaration-rules)
+  * [Instances that are not members](#instances-that-are-not-members)
   * [List](#list)
   * [FromName()](#fromname)
   * [FromValue()](#fromvalue)
@@ -269,8 +270,38 @@ An enum registers each member in its constructor, and the first lookup runs the 
 | Rule | Error |
 | --- | --- |
 | `LE001` | A type derived from the enum declares a public static member of the enum. A lookup does not run the static constructor of the derived type, so the member can be absent. Declare the field in the enum, as `EmployeeType` does above. |
-| `LE002` | A static initializer looks up members before all of them exist. Move the field below the last member. |
-| `LE003` | An instance is created outside a public static field initializer or the static constructor of the enum. An instance that is created before the first lookup becomes a member. An instance that is created later does not. |
+| `LE002` | A static initializer looks up members before all of them exist, directly or through other code of the enum. Move the field below the last member. |
+| `LE003` | An instance is created in another place than the initializer of a public static field of its enum. An instance that is created before the first lookup becomes a member. An instance that is created later does not. |
+
+`LE003` also permits these places:
+
+- The static constructor of the enum, if it assigns the instance directly to a public static field.
+- A private static method of the enum, if only these initializers and assignments call it.
+- A lambda that you pass to `CreateNonMember`.
+
+The [migration guide](docs/migration.md#what-the-rules-do-not-find) lists the cases that the rules do not find.
+
+### Instances that are not members
+
+A static method can return a configured copy of a member. Create the copy with `CreateNonMember`, so that it does not become a member:
+
+```csharp
+public class Comparison : SmartEnum<Comparison>
+{
+    public static readonly Comparison EqualTo = new Comparison("==", 1, ignoreCase: false);
+    public static readonly Comparison NotEqualTo = new Comparison("!=", 2, ignoreCase: false);
+
+    private Comparison(string name, int value, bool ignoreCase) : base(name, value) =>
+        IgnoreCase = ignoreCase;
+
+    public bool IgnoreCase { get; }
+
+    public static Comparison EqualToIgnoreCase() =>
+        CreateNonMember(() => new Comparison("==", 1, ignoreCase: true));
+}
+```
+
+`CreateNonMember` completes the list of members before it calls the lambda. `List` contains two members, and `FromName("==")` returns `Comparison.EqualTo`. The copy is equal to that member, because equality compares the values.
 
 ### List
 

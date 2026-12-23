@@ -144,6 +144,131 @@ public class SmartEnumMemberAnalyzerTests
         }
         """);
 
+    [Theory]
+    [InlineData("""public static Color Copy() => CreateNonMember(() => new Color("Red", 1));""")]
+    [InlineData("""public static Color Copy() => CreateNonMember(() => { var copy = new Shade(); return copy; });""")]
+    [InlineData("""public static readonly Color Copy = CreateNonMember(() => new Color("Red", 1));""")]
+    [InlineData("""private static readonly Lazy<Color> Copy = new(() => CreateNonMember(() => Create("Red", 1)));""")]
+    [InlineData("""public static readonly Color Blue = Create("Blue", 2);""")]
+    [InlineData("""public static readonly Color Blue; static Color() { Blue = Create("Blue", 2); }""")]
+    [InlineData("""public static readonly Color Blue; static Color() { Blue = DateTime.Now.Year > 1 ? new Shade() : new Color("Blue", 2); }""")]
+    [InlineData("""public static readonly Color Default = Pick();""")]
+    [InlineData("""public static readonly Color Default = First; private static Color First => Pick();""")]
+    public Task AcceptsCodeAfterLastMember(string member) => Verify($$"""
+        public class Color : SmartEnum<Color>
+        {
+            private static readonly Lazy<Color> Later = new(() => Pick());
+            private static readonly Func<Color> Picker = Pick;
+            public static readonly Color Red = Create("Red", 1);
+            {{member}}
+            private Color(string name, int value) : base(name, value) { }
+            private static Color Create(string name, int value) => new(name, value);
+            private static Color Pick() => FromName("Red");
+            private sealed class Shade : Color { public Shade() : base("Shade", 3) { } }
+        }
+        """);
+
+    [Theory]
+    [InlineData("""private static Color Default = {|LE002:Pick()|};""")]
+    [InlineData("""private static Color Default = {|LE002:PickNext()|};""")]
+    [InlineData("""private static Color Default = {|LE002:Favorite|};""")]
+    [InlineData("""private static int Default = {|LE002:Red.Next()|};""")]
+    [InlineData("""private static Color Default = {|LE002:new Helper().Pick()|};""")]
+    [InlineData("""private static Color Default = {|LE002:CreateNonMember(() => new Color("Red", 1))|};""")]
+    [InlineData("""private static int Default = {|LE002:List|}.Count;""")]
+    public Task ReportsIndirectLookupBeforeLastMember(string member) => Verify($$"""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = Create("Red", 1);
+            {{member}}
+            public static readonly Color Blue = Create("Blue", 2);
+            private Color(string name, int value) : base(name, value) { }
+            private static Color Favorite => PickNext();
+            private static Color Create(string name, int value) => new(name, value);
+            private static Color Pick() => FromName("Red");
+            private static Color PickNext() => DateTime.Now.Year > 1 ? Pick() : PickNext();
+            private int Next() => List.Count;
+            private sealed class Helper { public Color Pick() => Color.Pick(); }
+        }
+        """);
+
+    [Fact]
+    public Task ReportsLookupInConstructorOfMember() => Verify("""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = {|LE002:new Color("Red")|};
+            private Color(string name) : this(name, List.Count) { }
+            private Color(string name, int value) : base(name, value) { }
+        }
+        """);
+
+    [Theory]
+    [InlineData("""static Color() { var hidden = {|LE003:new Color("X", 2)|}; }""")]
+    [InlineData("""static Color() { _ = {|LE003:new Color("X", 2)|}; }""")]
+    [InlineData("""static Color() { Hidden = {|LE003:new Color("X", 2)|}; }""")]
+    [InlineData("""static Color() { All.Add({|LE003:new Color("X", 2)|}); }""")]
+    [InlineData("""static Color() { Tag.Public = {|LE003:new Color("X", 2)|}; }""")]
+    public Task ReportsInstanceThatStaticConstructorDoesNotAssignToMember(string constructor) => Verify($$"""
+        public class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", 1);
+            private static readonly List<Color> All = new();
+            private static readonly Color Hidden;
+            {{constructor}}
+            private Color(string name, int value) : base(name, value) { }
+        }
+        public static class Tag { public static Color Public; }
+        """);
+
+    [Theory]
+    [InlineData("private", """public static Color Get() => Create("X", 2);""")]
+    [InlineData("private", """private static readonly Color Hidden = Create("X", 2);""")]
+    [InlineData("private", """private static readonly Func<string, int, Color> Later = Create;""")]
+    [InlineData("private", """private static readonly Lazy<Color> Later = new(() => Create("X", 2));""")]
+    [InlineData("private", """static Color() { Create("X", 2); }""")]
+    [InlineData("private", """private static class Helper { public static Color Get() => Create("X", 2); }""")]
+    [InlineData("internal", "")]
+    public Task ReportsFactoryMethodWithOtherCallers(string accessibility, string member) => Verify($$"""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = Create("Red", 1);
+            {{member}}
+            private Color(string name, int value) : base(name, value) { }
+            {{accessibility}} static Color Create(string name, int value) => {|LE003:new(name, value)|};
+        }
+        """);
+
+    [Fact]
+    public Task ReportsInstanceOfOtherEnum() => Verify("""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", {|LE003:new Size("Hidden", 9)|});
+            public static Color Copy() => CreateNonMember(() => new Color("Red", {|LE003:new Size("Hidden", 9)|}));
+            private static Color Create() => new("Blue", {|LE003:new Size("Hidden", 9)|});
+            public static readonly Color Blue = Create();
+            private Color(string name, Size size) : base(name, size.Value) { }
+        }
+        public sealed class Size : SmartEnum<Size>
+        {
+            public static readonly Size Small = new("Small", 1);
+            internal Size(string name, int value) : base(name, value) { }
+        }
+        """);
+
+    [Fact]
+    public Task ReportsInstanceThatExistsBeforeCreateNonMember() => Verify("""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", 1);
+            private Color(string name, int value) : base(name, value) { }
+            public static Color Copy()
+            {
+                var copy = {|LE003:new Color("Red", 1)|};
+                return CreateNonMember(() => copy);
+            }
+        }
+        """);
+
     [Fact]
     public Task FollowsDeclarationOrderOfPartialTypes() => Verify(
         """

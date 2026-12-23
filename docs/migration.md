@@ -76,7 +76,24 @@ public static Status Open { get; } = new Status("Open", 1);
 public static readonly Status Open = new Status("Open", 1);
 ```
 
-Two enums whose static constructors use each other can also give an incomplete `List`. The analyzer does not find this case.
+If a method returns a copy of a member, create the copy with `CreateNonMember`:
+
+```csharp
+// Before
+public static Status OpenWithNote(string note) => new Status("Open", 1, note);
+
+// After
+public static Status OpenWithNote(string note) => CreateNonMember(() => new Status("Open", 1, note));
+```
+
+A static constructor must assign each instance directly to a public static field. A factory method must be private and static, and only the initializers of public static fields, or such assignments in the static constructor, can call it.
+
+### What the rules do not find
+
+- `LE002` follows calls to the methods, properties, constructors and conversions of the enum and its nested types. It does not follow a delegate, a local function, another operator, an instance field initializer, the override of a virtual method, or code in other types, such as a base class of the enum.
+- `LE002` does not find two enums whose static constructors use each other. Such enums can have an incomplete `List`.
+- `LE003` accepts each `new` of the enum in the initializer of a public static field. If the initializer creates two instances, both are members.
+- `LE003` does not find instances that reflection or a serializer creates.
 
 ## Replace the attributes with overrides
 
@@ -163,6 +180,7 @@ public sealed class Status : DapperSmartEnum<Status, StatusHandler>
 - If two public static fields refer to the same instance, `List` contains the instance once. Upstream listed it once for each field.
 - The base class `SmartFlagEngine` is gone. Use the `FromValue` methods of `SmartFlagEnum`.
 - `SmartEnumNameAttribute` also accepts a type that inherits from `SmartEnum<TEnum, TValue>` through another type. Upstream accepted only a direct base type.
+- `CreateNonMember` is new on `SmartEnum` and `SmartFlagEnum`. It creates an instance that is not a member.
 - `SmartEnumType` and `ISmartEnumVisitor<TResult>` are new. Use them in place of `MakeGenericType` when you know the enum only as a `System.Type`.
 
 ```csharp

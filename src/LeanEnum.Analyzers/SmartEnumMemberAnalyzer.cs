@@ -31,13 +31,17 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor CreatedOutsideMemberField = Error(
         "LE003",
         "A smart enum instance is created outside a public static field",
-        "Create instances of '{0}' only in the initializers of its public static fields, or in its static constructor",
+        "Create a member of '{0}' in the initializer of one of its public static fields. Create other instances with 'CreateNonMember'.",
         "Each instance that exists at the first lookup is a member. An instance that other code creates is in the " +
-        "list, or not, as a result of timing.");
+        "list, or not, as a result of timing. The static constructor of the enum can also create an instance if it " +
+        "assigns it to a public static field.");
 
+    private const string CreateNonMember = "CreateNonMember";
+
+    // Each of these completes the list of members.
     private static readonly ImmutableHashSet<string> LookupNames = ImmutableHashSet.Create(
         "List", "FromName", "TryFromName", "FromValue", "TryFromValue", "FromValueToString", "TryFromValueToString",
-        "DeserializeValue");
+        "DeserializeValue", CreateNonMember);
 
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
@@ -58,7 +62,9 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
             var types = new SmartEnumTypes(smartEnum, smartFlagEnum);
             start.RegisterSymbolAction(symbol => ReportMemberInDerivedType(symbol, types), SymbolKind.Field);
             start.RegisterOperationAction(operation => ReportCreation(operation, types), OperationKind.ObjectCreation);
-            start.RegisterSymbolStartAction(symbol => ReportEarlyLookups(symbol, types), SymbolKind.NamedType);
+
+            var usesByEnum = new ConcurrentDictionary<ISymbol, ConcurrentBag<Use>>(SymbolEqualityComparer.Default);
+            start.RegisterSymbolStartAction(symbol => AnalyzeUses(symbol, types, usesByEnum), SymbolKind.NamedType);
         });
     }
 
@@ -68,109 +74,150 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
     private static void ReportMemberInDerivedType(SymbolAnalysisContext context, SmartEnumTypes types)
     {
         var field = (IFieldSymbol)context.Symbol;
-        if (IsMemberField(field, types) && !IsSame(types.FindEnum(field.Type), field.ContainingType))
+        if (types.FindEnumOfMember(field) is { } smartEnum && !IsSame(smartEnum, field.ContainingType))
         {
             context.ReportDiagnostic(Diagnostic.Create(
-                MemberInDerivedType, field.Locations[0], field.Name, types.FindEnum(field.Type)!.Name));
+                MemberInDerivedType, field.Locations[0], field.Name, smartEnum.Name));
         }
     }
 
     private static void ReportCreation(OperationAnalysisContext context, SmartEnumTypes types)
     {
-        if (types.FindEnum(context.Operation.Type) is not { } smartEnum)
-            return;
-
-        var isAllowed = !IsDeferred(context.Operation) && context.ContainingSymbol switch
-        {
-            // LE001 reports the field if it is in a derived type.
-            IFieldSymbol field => IsMemberField(field, types),
-            IMethodSymbol { MethodKind: MethodKind.StaticConstructor } method => IsSame(method.ContainingType, smartEnum),
-            _ => false,
-        };
-
-        if (!isAllowed)
+        if (types.FindEnum(context.Operation.Type) is { } smartEnum &&
+            !CanCreate(context.Operation, context.ContainingSymbol, smartEnum, types) &&
+            // AnalyzeUses reports a factory method, because the result depends on the callers.
+            (!IsFactory(context.ContainingSymbol, smartEnum) || FindFunction(context.Operation) is not null))
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 CreatedOutsideMemberField, context.Operation.Syntax.GetLocation(), smartEnum.Name));
         }
     }
 
-    private static void ReportEarlyLookups(SymbolStartAnalysisContext context, SmartEnumTypes types)
+    /// <summary>Gets whether the place of <paramref name="operation"/> permits a new instance of the enum.</summary>
+    private static bool CanCreate(
+        IOperation operation, ISymbol container, INamedTypeSymbol smartEnum, SmartEnumTypes types) =>
+        (FindFunction(operation), container) switch
+        {
+            // LE001 reports the field if it is in a derived type.
+            (null, IFieldSymbol field) => IsSame(types.FindEnumOfMember(field), smartEnum),
+            (null, IMethodSymbol { MethodKind: MethodKind.StaticConstructor }) =>
+                IsSame(container.ContainingType, smartEnum) &&
+                FindAssignedField(operation) is { } field &&
+                IsSame(types.FindEnumOfMember(field), smartEnum),
+            (IAnonymousFunctionOperation { Parent: IDelegateCreationOperation { Parent: IArgumentOperation { Parent: IInvocationOperation call } } }, _) =>
+                call.TargetMethod.Name == CreateNonMember &&
+                types.IsBase(call.TargetMethod.ContainingType) &&
+                IsSame(call.TargetMethod.ContainingType.TypeArguments[0], smartEnum),
+            _ => false,
+        };
+
+    private static bool IsFactory(ISymbol symbol, INamedTypeSymbol smartEnum) =>
+        symbol is IMethodSymbol { MethodKind: MethodKind.Ordinary, IsStatic: true, DeclaredAccessibility: Accessibility.Private } &&
+        IsSame(symbol.ContainingType, smartEnum);
+
+    private static IFieldSymbol? FindAssignedField(IOperation value)
     {
+        while (value.Parent is IConversionOperation or IConditionalOperation or ICoalesceOperation
+            or ISwitchExpressionArmOperation or ISwitchExpressionOperation)
+        {
+            value = value.Parent;
+        }
+
+        return value.Parent is ISimpleAssignmentOperation { Target: IFieldReferenceOperation target } ? target.Field : null;
+    }
+
+    private static void AnalyzeUses(
+        SymbolStartAnalysisContext context, SmartEnumTypes types, ConcurrentDictionary<ISymbol, ConcurrentBag<Use>> usesByEnum)
+    {
+        // A nested type can call the private methods of the enum. The compiler analyzes it before the enum ends.
         var smartEnum = (INamedTypeSymbol)context.Symbol;
-        if (!IsSame(types.FindEnum(smartEnum), smartEnum))
+        while (smartEnum is not null && !IsSame(types.FindEnum(smartEnum), smartEnum))
+            smartEnum = smartEnum.ContainingType;
+
+        if (smartEnum is null)
             return;
 
-        var lookups = new ConcurrentBag<(StaticPosition Position, IOperation Operation, string Name)>();
-        var creations = new ConcurrentBag<StaticPosition>();
-        var members = smartEnum.GetMembers();
-
+        var uses = usesByEnum.GetOrAdd(smartEnum, _ => new ConcurrentBag<Use>());
         context.RegisterOperationAction(
             operation =>
             {
-                if (IsDeferred(operation.Operation) ||
-                    StaticPosition.Find(operation.ContainingSymbol, operation.Operation, members) is not { } position)
-                {
-                    return;
-                }
-
-                if (FindLookup(operation.Operation, types) is { } lookup)
-                {
-                    if (IsSame(lookup.ContainingType.TypeArguments[0], smartEnum))
-                        lookups.Add((position, operation.Operation, lookup.Name));
-                }
-                else if (operation.Operation is IObjectCreationOperation &&
-                    IsSame(types.FindEnum(operation.Operation.Type), smartEnum))
-                {
-                    creations.Add(position);
-                }
+                if (Use.Find(operation.Operation, operation.ContainingSymbol, smartEnum, types) is { } use)
+                    uses.Add(use);
             },
-            OperationKind.ObjectCreation, OperationKind.Invocation, OperationKind.PropertyReference, OperationKind.Conversion);
+            OperationKind.ObjectCreation, OperationKind.Invocation, OperationKind.PropertyReference,
+            OperationKind.Conversion, OperationKind.MethodReference);
+
+        if (!IsSame(context.Symbol as INamedTypeSymbol, smartEnum))
+            return;
 
         context.RegisterSymbolEndAction(end =>
         {
-            foreach (var (position, operation, name) in lookups)
-            {
-                if (creations.Any(position.IsBeforeOrInSameInitializer))
-                {
-                    end.ReportDiagnostic(Diagnostic.Create(
-                        LookupBeforeMembers, operation.Syntax.GetLocation(), name, smartEnum.Name));
-                }
-            }
+            ReportEarlyLookups(end, smartEnum, uses);
+            ReportFactories(end, smartEnum, uses, types);
         });
     }
 
-    /// <summary>Gets the member of the base class that <paramref name="operation"/> uses, if it reads the list of members.</summary>
-    private static ISymbol? FindLookup(IOperation operation, SmartEnumTypes types)
+    private static void ReportEarlyLookups(
+        SymbolAnalysisContext context, INamedTypeSymbol smartEnum, IReadOnlyCollection<Use> uses)
     {
-        ISymbol? used = operation switch
-        {
-            IInvocationOperation invocation => invocation.TargetMethod,
-            IPropertyReferenceOperation reference => reference.Property,
-            IConversionOperation { OperatorMethod: { Name: WellKnownMemberNames.ExplicitConversionName } method } => method,
-            _ => null,
-        };
+        var direct = uses.Where(use => !use.IsDeferred && use.Operation is not IMethodReferenceOperation).ToList();
+        var lookups = WithCallers(direct, use => use.IsLookup);
+        var creations = WithCallers(direct, use => use.IsCreation);
 
-        return used is { IsStatic: true } && types.IsBase(used.ContainingType) &&
-            (LookupNames.Contains(used.Name) || used.Name == WellKnownMemberNames.ExplicitConversionName)
-                ? used
-                : null;
+        var members = smartEnum.GetMembers();
+        var createdAt = creations.Select(use => StaticPosition.Find(use, members)).OfType<StaticPosition>().ToList();
+
+        foreach (var lookup in lookups)
+        {
+            if (StaticPosition.Find(lookup, members) is { } position && createdAt.Exists(position.IsBeforeOrInSameInitializer))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    LookupBeforeMembers, lookup.Operation.Syntax.GetLocation(), lookup.DisplayName, smartEnum.Name));
+            }
+        }
     }
 
-    private static bool IsMemberField(IFieldSymbol field, SmartEnumTypes types) =>
-        field is { IsStatic: true, DeclaredAccessibility: Accessibility.Public } &&
-        types.FindEnum(field.Type) is { } smartEnum &&
-        IsSame(types.FindEnum(field.ContainingType), smartEnum);
-
-    private static bool IsDeferred(IOperation operation)
+    /// <summary>Gets the uses that match, and the uses of a method that contains one of them, directly or not.</summary>
+    private static List<Use> WithCallers(IReadOnlyCollection<Use> uses, Func<Use, bool> isMatch)
     {
-        for (var parent = operation.Parent; parent is not null; parent = parent.Parent)
+        var methods = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
+        int count;
+        do
         {
-            if (parent is IAnonymousFunctionOperation or ILocalFunctionOperation)
-                return true;
+            count = methods.Count;
+            methods.UnionWith(uses.Where(use => isMatch(use) || methods.Contains(use.Method)).Select(use => use.Container).ToList());
         }
+        while (methods.Count > count);
 
-        return false;
+        return uses.Where(use => isMatch(use) || methods.Contains(use.Method)).ToList();
+    }
+
+    private static void ReportFactories(
+        SymbolAnalysisContext context, INamedTypeSymbol smartEnum, IReadOnlyCollection<Use> uses, SmartEnumTypes types)
+    {
+        var usedElsewhere = new HashSet<ISymbol>(
+            uses.Where(use => use.Operation is IMethodReferenceOperation ||
+                !CanCreate(use.Operation, use.Container, smartEnum, types)).Select(use => use.Method),
+            SymbolEqualityComparer.Default);
+
+        foreach (var use in uses)
+        {
+            if (use.IsCreation && !use.IsDeferred && IsFactory(use.Container, smartEnum) && usedElsewhere.Contains(use.Container))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    CreatedOutsideMemberField, use.Operation.Syntax.GetLocation(), smartEnum.Name));
+            }
+        }
+    }
+
+    /// <summary>Gets the nearest lambda or local function that contains <paramref name="operation"/>.</summary>
+    private static IOperation? FindFunction(IOperation operation)
+    {
+        var parent = operation.Parent;
+        while (parent is not (null or IAnonymousFunctionOperation or ILocalFunctionOperation))
+            parent = parent.Parent;
+
+        return parent;
     }
 
     private static bool IsSame(ITypeSymbol? left, ITypeSymbol? right) =>
@@ -202,6 +249,73 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
 
             return null;
         }
+
+        /// <summary>Gets the smart enum that <paramref name="field"/> is a member of.</summary>
+        public INamedTypeSymbol? FindEnumOfMember(IFieldSymbol field) =>
+            field is { IsStatic: true, DeclaredAccessibility: Accessibility.Public } &&
+            FindEnum(field.Type) is { } smartEnum &&
+            IsSame(FindEnum(field.ContainingType), smartEnum)
+                ? smartEnum
+                : null;
+    }
+
+    /// <summary>A call, a property access or an object creation in the code of a smart enum.</summary>
+    private sealed class Use
+    {
+        private Use(IOperation operation, ISymbol container, IMethodSymbol method)
+        {
+            Operation = operation;
+            Container = container;
+            Method = method;
+            IsDeferred = FindFunction(operation) is not null;
+        }
+
+        public IOperation Operation { get; }
+
+        /// <summary>Gets the method, field or property that contains the operation.</summary>
+        public ISymbol Container { get; }
+
+        /// <summary>Gets the method that the operation calls.</summary>
+        public IMethodSymbol Method { get; }
+
+        /// <summary>Gets whether a lambda or a local function contains the operation, so that it can run later.</summary>
+        public bool IsDeferred { get; }
+
+        public bool IsLookup { get; private set; }
+
+        public bool IsCreation { get; private set; }
+
+        public string DisplayName => Method.MethodKind == MethodKind.Constructor
+            ? "new " + Method.ContainingType.Name
+            : (Method.AssociatedSymbol ?? Method).Name;
+
+        public static Use? Find(IOperation operation, ISymbol container, INamedTypeSymbol smartEnum, SmartEnumTypes types)
+        {
+            var method = operation switch
+            {
+                IObjectCreationOperation creation => creation.Constructor,
+                IInvocationOperation invocation => invocation.TargetMethod,
+                IMethodReferenceOperation reference => reference.Method,
+                IConversionOperation conversion => conversion.OperatorMethod,
+                IPropertyReferenceOperation { Parent: ISimpleAssignmentOperation assignment } reference
+                    when assignment.Target == operation => reference.Property.SetMethod,
+                IPropertyReferenceOperation reference => reference.Property.GetMethod,
+                _ => null,
+            };
+            if (method is null)
+                return null;
+
+            return new Use(operation, container, method.OriginalDefinition)
+            {
+                IsCreation = operation is IObjectCreationOperation && IsSame(types.FindEnum(operation.Type), smartEnum),
+                IsLookup = method.IsStatic &&
+                    types.IsBase(method.ContainingType) &&
+                    IsSame(method.ContainingType.TypeArguments[0], smartEnum) &&
+                    (method.MethodKind == MethodKind.Conversion
+                        ? method.Name == WellKnownMemberNames.ExplicitConversionName
+                        : LookupNames.Contains((method.AssociatedSymbol ?? method).Name)),
+            };
+        }
     }
 
     /// <summary>The place of an operation in the order in which the static initializers of a type run.</summary>
@@ -216,13 +330,13 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
             _offset = offset;
         }
 
-        public static StaticPosition? Find(ISymbol container, IOperation operation, ImmutableArray<ISymbol> members) =>
-            container switch
+        public static StaticPosition? Find(Use use, ImmutableArray<ISymbol> members) =>
+            use.Container switch
             {
-                IFieldSymbol { IsStatic: true } or IPropertySymbol { IsStatic: true } when members.IndexOf(container) is >= 0 and var index =>
+                IFieldSymbol { IsStatic: true } or IPropertySymbol { IsStatic: true } when members.IndexOf(use.Container) is >= 0 and var index =>
                     new StaticPosition(index, 0),
-                IMethodSymbol { MethodKind: MethodKind.StaticConstructor } when members.Contains(container) =>
-                    new StaticPosition(int.MaxValue, operation.Syntax.SpanStart),
+                IMethodSymbol { MethodKind: MethodKind.StaticConstructor } when members.Contains(use.Container) =>
+                    new StaticPosition(int.MaxValue, use.Operation.Syntax.SpanStart),
                 _ => null,
             };
 
