@@ -258,6 +258,28 @@ public class SmartEnumMemberAnalyzerTests
         }
         """);
 
+    [Theory]
+    [InlineData("""{ if (value < 0) throw new ArgumentException(name); return new(name, value); }""")]
+    [InlineData("""=> value > 1 ? new Color(name, value) : new Shade();""")]
+    [InlineData("""=> value switch { 1 => new Color(name, value), _ => new Shade() };""")]
+    [InlineData("""{ _hidden ??= {|LE003:new Color("None", 0)|}; return new(name, value); }""")]
+    [InlineData("""{ Extra.Add({|LE003:new Color(name, 9)|}); return new(name, value); }""")]
+    [InlineData("""{ var hidden = {|LE003:new Color("None", 0)|}; return new(name, value); }""")]
+    [InlineData("""{ _ = {|LE003:new Color("None", 0)|}; return new(name, value); }""")]
+    [InlineData("""=> new(name, {|LE003:new Color("None", 0)|}.Value);""")]
+    [InlineData("""=> {|LE003:new Color("None", 0)|} switch { _ => new(name, value) };""")]
+    public Task AcceptsOnlyTheResultOfFactoryMethod(string body) => Verify($$"""
+        public class Color : SmartEnum<Color>
+        {
+            private static readonly List<Color> Extra = new();
+            private static Color _hidden;
+            public static readonly Color Red = Create("Red", 1);
+            private Color(string name, int value) : base(name, value) { }
+            private static Color Create(string name, int value) {{body}}
+            private sealed class Shade : Color { public Shade() : base("Shade", 3) { } }
+        }
+        """);
+
     [Fact]
     public Task ReportsInstanceOfOtherEnum() => Verify("""
         public sealed class Color : SmartEnum<Color>

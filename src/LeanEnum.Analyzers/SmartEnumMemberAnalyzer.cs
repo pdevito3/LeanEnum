@@ -85,8 +85,8 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
     {
         if (types.FindEnum(context.Operation.Type) is { } smartEnum &&
             !CanCreate(context.Operation, context.ContainingSymbol, smartEnum, types) &&
-            // AnalyzeUses reports a factory method, because the result depends on the callers.
-            (!IsFactory(context.ContainingSymbol, smartEnum) || FindFunction(context.Operation) is not null))
+            // ReportFactories reports the result of a factory method, because it depends on the callers.
+            !IsFactoryResult(context.Operation, context.ContainingSymbol, smartEnum))
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 CreatedOutsideMemberField, context.Operation.Syntax.GetLocation(), smartEnum.Name));
@@ -111,19 +111,27 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
             _ => false,
         };
 
-    private static bool IsFactory(ISymbol symbol, INamedTypeSymbol smartEnum) =>
-        symbol is IMethodSymbol { MethodKind: MethodKind.Ordinary, IsStatic: true, DeclaredAccessibility: Accessibility.Private } &&
-        IsSame(symbol.ContainingType, smartEnum);
+    /// <summary>Gets whether a private static method of the enum returns <paramref name="operation"/>.</summary>
+    private static bool IsFactoryResult(IOperation operation, ISymbol container, INamedTypeSymbol smartEnum) =>
+        container is IMethodSymbol { MethodKind: MethodKind.Ordinary, IsStatic: true, DeclaredAccessibility: Accessibility.Private } &&
+        IsSame(container.ContainingType, smartEnum) &&
+        FindFunction(operation) is null &&
+        FindResult(operation).Parent is IReturnOperation { Kind: OperationKind.Return };
 
-    private static IFieldSymbol? FindAssignedField(IOperation value)
+    private static IFieldSymbol? FindAssignedField(IOperation value) =>
+        FindResult(value).Parent is ISimpleAssignmentOperation { Target: IFieldReferenceOperation target } ? target.Field : null;
+
+    /// <summary>Gets the outermost expression that has <paramref name="value"/> as its result.</summary>
+    private static IOperation FindResult(IOperation value)
     {
-        while (value.Parent is IConversionOperation or IConditionalOperation or ICoalesceOperation
-            or ISwitchExpressionArmOperation or ISwitchExpressionOperation)
+        while (value.Parent is IConversionOperation { OperatorMethod: null } or IConditionalOperation or ICoalesceOperation
+                or ISwitchExpressionArmOperation ||
+            (value.Parent is ISwitchExpressionOperation switchExpression && switchExpression.Value != value))
         {
             value = value.Parent;
         }
 
-        return value.Parent is ISimpleAssignmentOperation { Target: IFieldReferenceOperation target } ? target.Field : null;
+        return value;
     }
 
     private static void AnalyzeUses(
@@ -202,7 +210,7 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
 
         foreach (var use in uses)
         {
-            if (use.IsCreation && !use.IsDeferred && IsFactory(use.Container, smartEnum) && usedElsewhere.Contains(use.Container))
+            if (use.IsCreation && usedElsewhere.Contains(use.Container) && IsFactoryResult(use.Operation, use.Container, smartEnum))
             {
                 context.ReportDiagnostic(Diagnostic.Create(
                     CreatedOutsideMemberField, use.Operation.Syntax.GetLocation(), smartEnum.Name));

@@ -88,6 +88,8 @@ public static Status OpenWithNote(string note) => CreateNonMember(() => new Stat
 
 A static constructor must assign each instance directly to a public static field. A factory method must be private and static, and only the initializers of public static fields, or such assignments in the static constructor, can call it.
 
+A factory method must also return each instance that it creates. The result can be a branch of `?:`, `??` or a `switch` expression. An instance that the method stores in a variable, in a field or in a collection is an error, because it can enter `List`.
+
 ### What the rules do not find
 
 - `LE002` follows calls to the methods, properties, constructors and conversions of the enum and its nested types. It does not follow a delegate, a local function, another operator, an instance field initializer, the override of a virtual method, or code in other types, such as a base class of the enum.
