@@ -152,6 +152,9 @@ public class SmartEnumMemberAnalyzerTests
     [InlineData("""public static readonly Color Blue = Create("Blue", 2);""")]
     [InlineData("""public static readonly Color Blue; static Color() { Blue = Create("Blue", 2); }""")]
     [InlineData("""public static readonly Color Blue; static Color() { Blue = DateTime.Now.Year > 1 ? new Shade() : new Color("Blue", 2); }""")]
+    [InlineData("""public static readonly Color Blue; static Color() { Blue = Red ?? new Color("Blue", 2); }""")]
+    [InlineData("""public static readonly Color Blue; static Color() { Blue = DateTime.Now.Year switch { 1 => new Shade(), _ => new Color("Blue", 2) }; }""")]
+    [InlineData("""public static readonly Color Blue; static Color() { Blue = new Color("Blue", 2); _ = List; }""")]
     [InlineData("""public static readonly Color Default = Pick();""")]
     [InlineData("""public static readonly Color Default = First; private static Color First => Pick();""")]
     public Task AcceptsCodeAfterLastMember(string member) => Verify($$"""
@@ -189,6 +192,23 @@ public class SmartEnumMemberAnalyzerTests
             private static Color PickNext() => DateTime.Now.Year > 1 ? Pick() : PickNext();
             private int Next() => List.Count;
             private sealed class Helper { public Color Pick() => Color.Pick(); }
+        }
+        """);
+
+    [Theory]
+    [InlineData("Red.Reads", "= 1")]
+    [InlineData("{|LE002:Red.Reads|}", "")]
+    [InlineData("{|LE002:Red.Writes|}", "= 1")]
+    [InlineData("Red.Writes", "")]
+    public Task FollowsTheAccessorThatRuns(string property, string assignment) => Verify($$"""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", 1);
+            private static readonly int Default = {{property}} {{assignment}};
+            public static readonly Color Blue = new("Blue", 2);
+            private Color(string name, int value) : base(name, value) { }
+            private int Reads { get => List.Count; set { } }
+            private int Writes { get => 1; set => _ = List; }
         }
         """);
 
