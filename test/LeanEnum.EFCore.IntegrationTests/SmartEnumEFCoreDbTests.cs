@@ -13,38 +13,6 @@ namespace LeanEnum.EFCore.IntegrationTests
     public class SmartEnumEFCoreDbTests
     {
         [Fact]
-        public void Test_WithOnModelCreatingApproach_SaveAndRetrieveData()
-        {
-            // In-memory database only exists while the connection is open
-            using (var connection = new SqliteConnection("DataSource=:memory:"))
-            {
-                connection.Open();
-
-                var options = new DbContextOptionsBuilder<TestDbContext1>()
-                    .UseSqlite(connection)
-                    .Options;
-
-                using (var db = new TestDbContext1(options))
-                {
-                    db.Database.EnsureCreated();
-
-                    db.SomeEntities.Add(CreateEntity());
-
-                    db.SaveChanges();
-                }
-
-                using (var db = new TestDbContext1(options))
-                {
-                    var entities = db.SomeEntities.ToList();
-                    entities.Count.Should().Be(1);
-
-                    var entity = entities.Single();
-                    VerifyEntity(entity);
-                }
-            }
-        }
-
-        [Fact]
         public void Test_WithConfigureConventionsApproach_SaveAndRetrieveData()
         {
             // In-memory database only exists while the connection is open

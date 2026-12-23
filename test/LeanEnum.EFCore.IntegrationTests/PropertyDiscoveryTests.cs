@@ -3,21 +3,18 @@ using System.Linq;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Xunit;
 
 namespace LeanEnum.EFCore.IntegrationTests;
 
 public class PropertyDiscoveryTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void SavesAndQueriesEachKindOfProperty(bool useConventions)
+    [Fact]
+    public void SavesAndQueriesEachKindOfProperty()
     {
         using var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();
-        using (var db = new ShiftContext(connection, useConventions))
+        using (var db = new ShiftContext(connection))
         {
             db.Database.EnsureCreated();
             db.Add(new NightShift { Start = Weekday.Monday, End = Weekday.Tuesday, Bonus = TestStringEnum.Two, Ignored = Weekday.Friday, Text = Weekday.Sunday });
@@ -25,7 +22,7 @@ public class PropertyDiscoveryTests
             db.SaveChanges();
         }
 
-        using (var db = new ShiftContext(connection, useConventions))
+        using (var db = new ShiftContext(connection))
         {
             var shift = db.Shifts.Single(s => s.Start == Weekday.Monday);
 
@@ -41,14 +38,12 @@ public class PropertyDiscoveryTests
         }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FindsEnumsThatReferToOtherEnums(bool useConventions)
+    [Fact]
+    public void FindsEnumsThatReferToOtherEnums()
     {
         using var connection = new SqliteConnection("DataSource=:memory:");
         connection.Open();
-        using var db = new ShiftContext(connection, useConventions);
+        using var db = new ShiftContext(connection);
         db.Database.EnsureCreated();
         db.Add(new Task { Priority = Priority.High, Fallback = Priority.Low });
         db.SaveChanges();
@@ -114,24 +109,16 @@ public class PropertyDiscoveryTests
     private sealed class ShiftContext : Microsoft.EntityFrameworkCore.DbContext
     {
         private readonly SqliteConnection _connection;
-        private readonly bool _useConventions;
 
-        public ShiftContext(SqliteConnection connection, bool useConventions)
-        {
-            _connection = connection;
-            _useConventions = useConventions;
-        }
+        public ShiftContext(SqliteConnection connection) => _connection = connection;
 
         public DbSet<Shift> Shifts { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
-            optionsBuilder.UseSqlite(_connection).ReplaceService<IModelCacheKeyFactory, CacheKeyFactory>();
+            optionsBuilder.UseSqlite(_connection);
 
-        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
-        {
-            if (_useConventions)
-                configurationBuilder.ConfigureSmartEnum();
-        }
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+            configurationBuilder.ConfigureSmartEnum();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -139,16 +126,8 @@ public class PropertyDiscoveryTests
             modelBuilder.Entity<NightShift>();
             modelBuilder.Entity<Task>();
             modelBuilder.Entity<TaskRow>().ToView("Task");
-            if (!_useConventions)
-                modelBuilder.ConfigureSmartEnum();
             modelBuilder.Entity<Shift>().Property(s => s.Text)
                 .HasConversion(day => day.Name, name => Weekday.FromName(name, false));
-        }
-
-        private sealed class CacheKeyFactory : IModelCacheKeyFactory
-        {
-            public object Create(Microsoft.EntityFrameworkCore.DbContext context, bool designTime) =>
-                (((ShiftContext)context)._useConventions, designTime);
         }
     }
 }

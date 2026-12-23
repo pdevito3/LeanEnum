@@ -717,18 +717,24 @@ protected override void ConfigureConventions(ModelConfigurationBuilder configura
 }
 ```
 
-For previous versions of EF Core, the following line can be added at the end of the `OnModelCreating` method:
+EF Core does not map a property without a setter by default, so `ConfigureSmartEnum` does not see it. Name the property in `OnModelCreating`. EF Core then uses the backing field or the constructor, and the converter applies:
 
 ```csharp
+public class Policy
+{
+    private PolicyStatus _status = PolicyStatus.Draft;
+
+    public int Id { get; set; }
+    public PolicyStatus Status => _status;
+}
+
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    ...
-
-    modelBuilder.ConfigureSmartEnum();
+    modelBuilder.Entity<Policy>().Property(p => p.Status);
 }
 ```
 
-Both methods use the model that EF Core builds. Properties that you ignore, with `[NotMapped]` or `Ignore()`, and properties without a setter are not mapped.
+A conversion that you configure for a property or for the enum type has priority over `ConfigureSmartEnum`, in any order. Properties that you exclude with `[NotMapped]` or `Ignore()` are not mapped.
 
 ## AutoFixture support
 

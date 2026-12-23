@@ -195,9 +195,56 @@ Access.TryFromValueToString(5, out var names);
 
 ### EF Core
 
-- `ConfigureSmartEnum` uses the model that EF Core builds. It no longer scans the CLR properties of each entity type.
-- A property that you exclude with `Ignore()` stays excluded. With the `ModelBuilder` overload, upstream mapped it again.
-- A property without a setter is not mapped. Upstream tried to map it, and EF Core threw an exception.
+#### `ConfigureSmartEnum(ModelBuilder)` is gone
+
+A call in `OnModelCreating` does not compile (`CS1929`). Upstream read the CLR properties of each entity type by reflection there. EF Core has no public API that gives the same list. Call the method in `ConfigureConventions`.
+
+**Before you move the call, find each public smart enum property without a setter in your entity types.** The `ModelBuilder` overload of upstream mapped such a property if it has a backing field. EF Core itself does not, and neither does the `ModelConfigurationBuilder` overload, upstream or here. If you do not name the property in `OnModelCreating`:
+
+- A property with a backing field, such as `Status => _status`, is not in the model. EF Core reports no error. It does not read the column, and it does not write the property.
+- A property that a constructor parameter sets, such as `Status { get; }`, throws an `InvalidOperationException` when EF Core builds the model.
+
+```csharp
+// Before
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.ConfigureSmartEnum();
+}
+
+// After
+protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+{
+    configurationBuilder.ConfigureSmartEnum();
+}
+
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    // public Status Status => _status;
+    modelBuilder.Entity<Order>().Property(o => o.Status);
+}
+```
+
+The column does not change. To check the move, run `dotnet ef migrations has-pending-model-changes`.
+
+The `ModelBuilder` overload of upstream also mapped a property again after you excluded it with `Ignore()`. Now it stays excluded.
+
+#### Your own conversion has priority
+
+If you configure a conversion for a property or for the enum type, `ConfigureSmartEnum` keeps it, in any order. Upstream replaced it with the conversion to the value in two cases:
+
+- `configurationBuilder.Properties<Status>().HaveConversion<...>()` before `configurationBuilder.ConfigureSmartEnum()`
+- `HasConversion(...)` on a property before `modelBuilder.ConfigureSmartEnum()`
+
+In these cases, the database has the value, for example in an `int` column, and your conversion had no effect. LeanEnum uses your conversion, so it reads the existing numbers as names and writes names. Reads then fail, or the database rejects the type. Delete the conversion to keep the column, or migrate the column.
+
+```csharp
+// Before: the column contains 1. After: LeanEnum looks for a member with the name "1".
+configurationBuilder.Properties<Status>().HaveConversion<StatusNameConverter>();
+configurationBuilder.ConfigureSmartEnum();
+```
+
+#### Other changes
+
 - The `ModelConfigurationBuilder` overload also finds properties of entity types that have no `DbSet` property.
 - An unknown value in the database throws `SmartEnumNotFoundException`.
 
@@ -251,6 +298,10 @@ Removed, because they test a private field of Dapper that the other tests no lon
 - `DapperSmartEnumTests.PrivateFieldAccessTests.AccessingTypeHandlersPrivateFieldWorks`
 - `DapperSmartEnumTests.PrivateFieldAccessTests.AddingTypeHandlerChangesValueOfTypeHandlersPrivateField`
 
+Removed, because `ConfigureSmartEnum(ModelBuilder)` is gone:
+
+- `SmartEnumEFCoreDbTests.Test_WithOnModelCreatingApproach_SaveAndRetrieveData`
+
 Renamed, and set the options in a type handler:
 
 - `DapperSmartEnumTests.DbTypeAttributeSpecified` is now `HandlerSetsDbType`.
@@ -260,7 +311,7 @@ Renamed, and set the options in a type handler:
 Changed test enums, with the same assertions:
 
 - `CaseInsensitiveEnum`, `CaseSensitiveEnum`, `AllowNegativeAttributeTest` and `SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues` override a property in place of an attribute.
-- `TestBaseEnumWithDerivedValues` now declares the members of its derived types (`LE001`). `SmartEnumList.ReturnsAllBaseAndDerivedSmartEnums`, `SmartEnumStringFromValue.ReturnsDerivedEnumByValue` and the two tests in `SmartEnumEFCoreDbTests` use it.
+- `TestBaseEnumWithDerivedValues` now declares the members of its derived types (`LE001`). `SmartEnumList.ReturnsAllBaseAndDerivedSmartEnums`, `SmartEnumStringFromValue.ReturnsDerivedEnumByValue` and `SmartEnumEFCoreDbTests` use it.
 
 Changed to pass the build rule against `System.Reflection`, with the same assertions:
 
