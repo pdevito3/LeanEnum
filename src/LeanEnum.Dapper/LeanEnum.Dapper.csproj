@@ -16,7 +16,7 @@
 	  <PackageReference Include="Dapper" />
 	</ItemGroup>
 	<ItemGroup>
-	  <ProjectReference Include="..\LeanEnum\LeanEnum.csproj" />
+	  <ProjectReference Include="..\LeanEnum\LeanEnum.csproj" PrivateAssets="contentfiles;build" />
 	</ItemGroup>
 	<ItemGroup>
 	  <PackageVersion Update="SonarAnalyzer.CSharp" Version="9.32.0.97167" />

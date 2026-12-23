@@ -25,6 +25,10 @@
 		  <PackagePath>\</PackagePath>
 		</None>
 	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\LeanEnum.Analyzers\LeanEnum.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+		<None Include="..\LeanEnum.Analyzers\bin\$(Configuration)\netstandard2.0\LeanEnum.Analyzers.dll" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
+	</ItemGroup>
 	<ItemGroup Condition="'$(TargetFramework)' == 'netStandard2.0'">
 	  <PackageReference Include="System.ComponentModel.Annotations" />
 	</ItemGroup>
