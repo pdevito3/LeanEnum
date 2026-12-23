@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>LeanEnum.ModelBinding</PackageId>
+        <Title>LeanEnum.ModelBinding</Title>
+        <Description>ASP.NET Core MVC Model Binding Support for LeanEnum.</Description>
+        <Summary>ASP.NET Core MVC Model Binding Support for LeanEnum.</Summary>
+        <PackageTags>enum;smartenum;aspnet;aspnetcore;mvc;model binding;modelbinding</PackageTags>
+        <AssemblyName>LeanEnum.ModelBinding</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Mvc.Core" />
+        <PackageReference Include="Newtonsoft.Json" />
+        <PackageReference Include="System.Text.Encodings.Web" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\LeanEnum\LeanEnum.csproj" />
+    </ItemGroup>
+</Project>

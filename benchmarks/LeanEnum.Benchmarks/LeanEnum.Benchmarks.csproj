@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" />
+    <PackageReference Include="Constant" />
+    <PackageReference Include="Enums.NET" />
+    <ProjectReference Include="..\..\src\LeanEnum.MessagePack\LeanEnum.MessagePack.csproj" />
+    <ProjectReference Include="..\..\src\LeanEnum\LeanEnum.csproj" />
+    <ProjectReference Include="..\..\src\LeanEnum.JsonNet\LeanEnum.JsonNet.csproj" />
+    <ProjectReference Include="..\..\src\LeanEnum.Utf8Json\LeanEnum.Utf8Json.csproj" />
+    <ProjectReference Include="..\..\src\LeanEnum.ProtoBufNet\LeanEnum.ProtoBufNet.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageVersion Update="SonarAnalyzer.CSharp" Version="9.32.0.97167" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Update="SonarAnalyzer.CSharp">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

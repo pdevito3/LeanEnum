@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <PackageId>LeanEnum.SystemTextJson</PackageId>
+        <Title>LeanEnum.SystemTextJson</Title>
+        <Description>System.Text.Json (de)serialization support for LeanEnum.</Description>
+        <Summary>System.Text.Json (de)serialization support for LeanEnum.</Summary>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageTags>enum;smartenum;netstandard2.0;json;system.text.json;converter</PackageTags>
+        <AssemblyName>LeanEnum.SystemTextJson</AssemblyName>
+        <RootNamespace>LeanEnum.SystemTextJson</RootNamespace>
+    </PropertyGroup>
+    <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+        <DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(TargetFramework)' == 'netStandard2.0'">
+        <PackageReference Include="System.Text.Json" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\LeanEnum\LeanEnum.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+      <PackageVersion Update="SonarAnalyzer.CSharp" Version="9.32.0.97167" />
+    </ItemGroup>
+    <ItemGroup>
+      <PackageReference Update="SonarAnalyzer.CSharp">
+        <PrivateAssets>all</PrivateAssets>
+        <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+      </PackageReference>
+    </ItemGroup>
+</Project>

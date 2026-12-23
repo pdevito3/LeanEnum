@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<PackageId>LeanEnum.MessagePack</PackageId>
+		<Title>LeanEnum.MessagePack</Title>
+		<Description>MessagePack (de)serialization support for LeanEnum.</Description>
+		<Summary>MessagePack (de)serialization support for LeanEnum.</Summary>
+		<PackageTags>enum;smartenum;messagepack;resolver</PackageTags>
+		<AssemblyName>LeanEnum.MessagePack</AssemblyName>
+		<RootNamespace>LeanEnum.MessagePack</RootNamespace>
+	</PropertyGroup>
+	<PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="MessagePack" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\LeanEnum\LeanEnum.csproj" />
+	</ItemGroup>
+</Project>

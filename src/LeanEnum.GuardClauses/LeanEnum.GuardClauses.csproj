@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	
+	<PropertyGroup>
+		<PackageId>LeanEnum.GuardClauses</PackageId>
+		<Title>LeanEnum.GuardClauses</Title>
+		<Description>Guard clauses for LeanEnum.</Description>
+		<Summary>Guard clauses for LeanEnum.</Summary>
+		<PackageTags>enum;smartenum;guard;guardclauses</PackageTags>
+		<AssemblyName>LeanEnum.GuardClauses</AssemblyName>
+		<RootNamespace>LeanEnum.GuardClauses</RootNamespace>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+	
+	<PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+	</PropertyGroup>
+	<ItemGroup>
+	  <PackageReference Include="Ardalis.GuardClauses" />
+	</ItemGroup>
+	<ItemGroup>
+		<None Include="README.md">
+			<Pack>True</Pack>
+			<PackagePath>\</PackagePath>
+		</None>
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\LeanEnum\LeanEnum.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+	  <PackageVersion Update="SonarAnalyzer.CSharp" Version="9.32.0.97167" />
+	</ItemGroup>
+	<ItemGroup>
+	  <PackageReference Update="SonarAnalyzer.CSharp">
+	    <PrivateAssets>all</PrivateAssets>
+	    <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+	  </PackageReference>
+	</ItemGroup>
+</Project>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<PackageId>LeanEnum.Dapper</PackageId>
+		<Title>LeanEnum.Dapper</Title>
+		<Description>Dapper support for LeanEnum.</Description>
+		<Summary>Dapper support for LeanEnum.</Summary>
+		<PackageTags>enum;smartenum;dapper</PackageTags>
+		<AssemblyName>LeanEnum.Dapper</AssemblyName>
+		<RootNamespace>LeanEnum.Dapper</RootNamespace>
+		<AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+	</PropertyGroup>
+	<PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\$(AssemblyName).xml</DocumentationFile>
+	</PropertyGroup>
+	<ItemGroup>
+	  <PackageReference Include="Dapper" />
+	</ItemGroup>
+	<ItemGroup>
+	  <ProjectReference Include="..\LeanEnum\LeanEnum.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+	  <PackageVersion Update="SonarAnalyzer.CSharp" Version="9.32.0.97167" />
+	</ItemGroup>
+	<ItemGroup>
+	  <PackageReference Update="SonarAnalyzer.CSharp">
+	    <PrivateAssets>all</PrivateAssets>
+	    <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+	  </PackageReference>
+	</ItemGroup>
+</Project>
