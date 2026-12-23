@@ -282,6 +282,13 @@ public static string[] NamesOf<
     SmartEnum<TEnum>.List.Select(x => x.Name).ToArray();
 ```
 
+A `System.Type` parameter that you pass to `SmartEnumType.TryGet`, `TryGetValues` or `SmartEnumNameAttribute` needs `[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructorsWithInherited)]`. A `typeof(...)` argument needs nothing. The other packages get the type from a framework, so an app that uses them and publishes with trimming gets a warning.
+
+For Native AOT, target .NET 10 or later. The compilers of earlier versions do not keep each static constructor, and they give no warning:
+
+- .NET 9 loses a type in `[SmartEnumName(typeof(...))]` that inherits from the enum type, if no other code uses it.
+- .NET 8 can give an empty `List`.
+
 ## Upstream tests that changed
 
 LeanEnum runs the 431 upstream tests, except for the tests in this list.

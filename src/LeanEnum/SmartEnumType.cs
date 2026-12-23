@@ -11,6 +11,12 @@ namespace LeanEnum;
 /// </summary>
 public abstract class SmartEnumType
 {
+    /// <summary>
+    /// <c>NonPublicConstructorsWithInherited</c>, which .NET 8 does not define. It keeps the static constructors of the
+    /// type and of its base types. The Native AOT compiler of .NET 9 keeps only those of the type itself.
+    /// </summary>
+    internal const DynamicallyAccessedMemberTypes StaticConstructors = (DynamicallyAccessedMemberTypes)0x4004;
+
     // The keys are weak, so that this table does not keep a collectible assembly alive.
     private static readonly ConditionalWeakTable<Type, SmartEnumType> Registered = new();
 
@@ -65,9 +71,10 @@ public abstract class SmartEnumType
     /// <param name="smartEnumType">The description, or <c>null</c> if the method returns <c>false</c>.</param>
     /// <returns><c>false</c> if the type is <c>null</c>, an open generic type, or not a smart enum.</returns>
     [UnconditionalSuppressMessage("Trimming", "IL2059", Justification =
-        "The static constructor of the base type creates the description. The constructor of each member reads the " +
-        "same static field, so the static constructor is present when a member can exist.")]
-    public static bool TryGet(Type? type, [NotNullWhen(true)] out SmartEnumType? smartEnumType)
+        "The annotation of the parameter keeps the static constructors of the type and of its base types.")]
+    public static bool TryGet(
+        [DynamicallyAccessedMembers(StaticConstructors)] Type? type,
+        [NotNullWhen(true)] out SmartEnumType? smartEnumType)
     {
         smartEnumType = null;
         if (type is null || type.ContainsGenericParameters)

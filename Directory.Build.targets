@@ -1,4 +1,11 @@
 <Project>
+	<PropertyGroup Condition="'$(IsAotCompatible)' != 'true'">
+		<!--
+			These packages get the enum type from a framework, which does not annotate it. An app that publishes one of
+			them with trimming still gets the warning.
+		-->
+		<NoWarn>$(NoWarn);IL2067;IL2072;IL2087</NoWarn>
+	</PropertyGroup>
 	<ItemGroup>
 		<AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
 	</ItemGroup>

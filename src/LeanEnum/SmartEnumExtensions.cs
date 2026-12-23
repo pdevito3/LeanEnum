@@ -2,6 +2,7 @@ namespace LeanEnum
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics.CodeAnalysis;
 
     /// <summary>
     /// 
@@ -53,7 +54,9 @@ namespace LeanEnum
         /// <param name="type"></param>
         /// <param name="enums"></param>
         /// <returns></returns>
-        public static bool TryGetValues(this Type type, out IEnumerable<object> enums)
+        public static bool TryGetValues(
+            [DynamicallyAccessedMembers(SmartEnumType.StaticConstructors)] this Type type,
+            out IEnumerable<object> enums)
         {
             if (SmartEnumType.TryGet(type, out var smartEnumType))
             {

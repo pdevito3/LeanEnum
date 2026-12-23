@@ -5,7 +5,7 @@ LeanEnum is an independent fork of [Ardalis.SmartEnum](https://github.com/ardali
 The type names and most of the API are the same. These are the main differences:
 
 - The library does not use reflection to find enum members or to create converters and formatters.
-- The core package and `LeanEnum.SystemTextJson` work with trimming and Native AOT.
+- The core package and `LeanEnum.SystemTextJson` work with trimming, and with Native AOT in an app that targets .NET 10 or later.
 - The first lookup in an enum, `SmartFlagEnum` lookups and the EF Core converter do less work. To measure the time and the allocations on your machine, run [`benchmarks/LeanEnum.Comparison/run.sh`](benchmarks/LeanEnum.Comparison/run.sh).
 - An analyzer reports enum declarations that the library cannot support. See [Declaration rules](#declaration-rules).
 

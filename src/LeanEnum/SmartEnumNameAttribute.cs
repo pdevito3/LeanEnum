@@ -34,7 +34,7 @@ namespace LeanEnum
         /// </exception>
         [SuppressMessage("Major Bug", "S3343:Caller information parameters should come at the end of the parameter list", Justification = "<Pending>")]
         public SmartEnumNameAttribute(
-            Type smartEnumType,
+            [DynamicallyAccessedMembers(SmartEnumType.StaticConstructors)] Type smartEnumType,
             [CallerMemberName] string propertyName = null,
             bool allowCaseInsensitiveMatch = false,
             string errorMessage = "{0} must be one of: {1}"

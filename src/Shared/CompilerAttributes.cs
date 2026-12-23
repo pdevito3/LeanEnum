@@ -11,7 +11,7 @@ namespace System.Diagnostics.CodeAnalysis
         NonPublicConstructors = 0x0004,
     }
 
-    [AttributeUsage(AttributeTargets.GenericParameter)]
+    [AttributeUsage(AttributeTargets.GenericParameter | AttributeTargets.Parameter)]
     internal sealed class DynamicallyAccessedMembersAttribute : Attribute
     {
         public DynamicallyAccessedMembersAttribute(DynamicallyAccessedMemberTypes memberTypes) =>
