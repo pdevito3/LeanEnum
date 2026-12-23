@@ -58,12 +58,30 @@ public sealed class GetOnlyPropertyTests : IDisposable
     }
 
     [Fact]
-    public void DoesNotMapPropertyWithBackingFieldThatTheModelDoesNotName()
+    public void ReadsAndWritesPropertyOfEntityWithTwoConstructors()
     {
-        using var db = new ModelContext<Order>();
+        CreateDatabaseOfUpstream();
+        using (var db = OpenVisits())
+        {
+            db.Add(new Visit(Weekday.Tuesday));
+            db.SaveChanges();
+        }
 
-        db.Model.FindEntityType(typeof(Order)).GetProperties().Select(property => property.Name).Should().Equal("Id");
+        using (var db = OpenVisits())
+        {
+            db.Rows.OrderBy(visit => visit.Id).AsEnumerable().Select(visit => visit.Day)
+                .Should().Equal(Weekday.Friday, Weekday.Tuesday);
+        }
     }
+
+    [Fact]
+    public void DoesNotMapPropertyWithBackingFieldThatTheModelDoesNotName() => ShouldMapOnlyId<Order>();
+
+    [Fact]
+    public void DoesNotMapPropertyOfEntityWithTwoConstructorsThatTheModelDoesNotName() => ShouldMapOnlyId<Visit>();
+
+    [Fact]
+    public void DoesNotMapPropertyWithInitializerThatTheModelDoesNotName() => ShouldMapOnlyId<Draft>();
 
     [Fact]
     public void RejectsConstructorPropertyThatTheModelDoesNotName()
@@ -72,6 +90,14 @@ public sealed class GetOnlyPropertyTests : IDisposable
 
         db.Invoking(context => context.Model).Should().Throw<InvalidOperationException>()
             .WithMessage("*Cannot bind 'day' in 'Booking(Weekday day)'*");
+    }
+
+    private static void ShouldMapOnlyId<TEntity>()
+        where TEntity : class
+    {
+        using var db = new ModelContext<TEntity>();
+
+        db.Model.FindEntityType(typeof(TEntity)).GetProperties().Select(property => property.Name).Should().Equal("Id");
     }
 
     /// <summary>Creates the table with the script of Ardalis.SmartEnum.EFCore 8.2.0, and one row as it stores it.</summary>
@@ -96,6 +122,9 @@ public sealed class GetOnlyPropertyTests : IDisposable
     private ModelContext<Booking> OpenBookings() =>
         new(_path, configureModel: model => model.Entity<Booking>().Property(booking => booking.Day));
 
+    private ModelContext<Visit> OpenVisits() =>
+        new(_path, configureModel: model => model.Entity<Visit>().Property(visit => visit.Day));
+
     private sealed class Order
     {
         private Weekday _day = Weekday.Monday;
@@ -114,5 +143,25 @@ public sealed class GetOnlyPropertyTests : IDisposable
         public int Id { get; set; }
 
         public Weekday Day { get; }
+    }
+
+    public sealed class Visit
+    {
+        public Visit(Weekday day) => Day = day;
+
+        private Visit()
+        {
+        }
+
+        public int Id { get; set; }
+
+        public Weekday Day { get; }
+    }
+
+    public sealed class Draft
+    {
+        public int Id { get; set; }
+
+        public Weekday Day { get; } = Weekday.Monday;
     }
 }

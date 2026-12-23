@@ -765,7 +765,7 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
 }
 ```
 
-A conversion that you configure for a property or for the enum type has priority over `ConfigureSmartEnum`, in any order. Properties that you exclude with `[NotMapped]` or `Ignore()` are not mapped.
+A converter class, a converter instance or two lambdas that you configure for a property or for the enum type have priority over `ConfigureSmartEnum`, in any order. A call that gives only the provider type, such as `HaveConversion<string>()`, does not. Properties that you exclude with `[NotMapped]` or `Ignore()` are not mapped.
 
 ## AutoFixture support
 

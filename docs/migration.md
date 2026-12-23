@@ -225,10 +225,15 @@ Access.TryFromValueToString(5, out var names);
 
 A call in `OnModelCreating` does not compile (`CS1929`). Upstream read the CLR properties of each entity type by reflection there. EF Core has no public API that gives the same list. Call the method in `ConfigureConventions`.
 
-**Before you move the call, find each public smart enum property without a setter in your entity types.** The `ModelBuilder` overload of upstream mapped such a property if it has a backing field. EF Core itself does not, and neither does the `ModelConfigurationBuilder` overload, upstream or here. If you do not name the property in `OnModelCreating`:
+**Before you move the call, find each public smart enum property without a setter in your entity types, and name it in `OnModelCreating` with `.Property(...)`.** EF Core then reads and writes the column through the backing field or the constructor parameter. This applies to each of these forms:
 
-- A property with a backing field, such as `Status => _status`, is not in the model. EF Core reports no error. It does not read the column, and it does not write the property.
-- A property that a constructor parameter sets, such as `Status { get; }`, throws an `InvalidOperationException` when EF Core builds the model.
+- `Status => _status`
+- `Status { get; }`, also if a constructor parameter sets it
+- `Status { get; } = Status.Open`
+
+Treat each property that you do not name as silent data loss. EF Core leaves it out of the model and reports no error. It does not read the column, so the property keeps its initial value or `null`. An insert does not set the column, so a nullable column gets `NULL`. There is one exception: if each constructor of the entity needs the value, EF Core throws an `InvalidOperationException` when it builds the model. An entity that also has a parameterless constructor, which can be private, gets no error.
+
+The `ModelBuilder` overload of upstream mapped these properties. EF Core itself does not, and neither does the `ModelConfigurationBuilder` overload, upstream or here.
 
 ```csharp
 // Before
@@ -245,7 +250,7 @@ protected override void ConfigureConventions(ModelConfigurationBuilder configura
 
 protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
-    // public Status Status => _status;
+    // public Status Status => _status; or public Status Status { get; }
     modelBuilder.Entity<Order>().Property(o => o.Status);
 }
 ```
@@ -256,10 +261,15 @@ The `ModelBuilder` overload of upstream also mapped a property again after you e
 
 #### Your own conversion has priority
 
-If you configure a conversion for a property or for the enum type, `ConfigureSmartEnum` keeps it, in any order. Upstream replaced it with the conversion to the value in two cases:
+If you configure a converter class, a converter instance or two lambdas for a property or for the enum type, `ConfigureSmartEnum` keeps it, in any order. This does not apply to a call that gives only the provider type:
 
-- `configurationBuilder.Properties<Status>().HaveConversion<...>()` before `configurationBuilder.ConfigureSmartEnum()`
-- `HasConversion(...)` on a property before `modelBuilder.ConfigureSmartEnum()`
+- `configurationBuilder.Properties<Status>().HaveConversion<string>()` has no effect and gives no error. The column still has the type of the value, for example `INTEGER`.
+- `HasConversion<string>()` on a property throws an `InvalidOperationException` when EF Core builds the model.
+
+To store the name, use a converter class such as `StatusNameConverter` below. Upstream replaced it with the conversion to the value in two cases:
+
+- `configurationBuilder.Properties<Status>().HaveConversion<StatusNameConverter>()` before `configurationBuilder.ConfigureSmartEnum()`
+- `HasConversion(...)` with a converter or lambdas on a property before `modelBuilder.ConfigureSmartEnum()`
 
 In these cases, the database has the value, for example in an `int` column, and your conversion had no effect. LeanEnum uses your conversion, so it reads the existing numbers as names and writes names. Reads then fail, or the database rejects the type. Delete the conversion to keep the column, or migrate the column.
 

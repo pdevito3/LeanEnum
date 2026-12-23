@@ -17,7 +17,8 @@ public static class SmartEnumConverterExtensions
     /// </summary>
     /// <remarks>
     /// EF Core does not map a property without a setter. Map it with <c>modelBuilder.Entity&lt;T&gt;().Property(...)</c>.
-    /// A conversion that you configure for a property or for a smart enum type replaces this converter.
+    /// A converter class, a converter instance or two lambdas that you configure for a property or for a smart enum type
+    /// replace this converter. <c>HaveConversion&lt;string&gt;()</c> does not.
     /// </remarks>
     /// <param name="configurationBuilder">The builder that <see cref="DbContext"/> passes to <c>ConfigureConventions</c>.</param>
     public static void ConfigureSmartEnum(this ModelConfigurationBuilder configurationBuilder)
