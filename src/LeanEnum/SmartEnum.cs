@@ -85,7 +85,7 @@ namespace LeanEnum
         protected static TEnum CreateNonMember(Func<TEnum> factory)
         {
             if (factory is null)
-                ThrowHelper.ThrowArgumentNullException(nameof(factory));
+                throw new ArgumentNullException(nameof(factory));
 
             // An instance that is created after the first lookup is not recorded.
             _ = Table.SortedMembers;

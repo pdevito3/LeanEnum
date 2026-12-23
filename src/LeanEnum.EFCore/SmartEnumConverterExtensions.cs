@@ -27,10 +27,6 @@ public static class SmartEnumConverterExtensions
         configurationBuilder.Conventions.Add(_ => new SmartEnumConvention());
     }
 
-    // A type derived from TEnum is not supported, because FromValue can return a member of another type.
-    private static bool IsSmartEnum(Type type, [NotNullWhen(true)] out SmartEnumType smartEnumType) =>
-        SmartEnumType.TryGet(type, out smartEnumType) && !smartEnumType.IsFlag && smartEnumType.EnumType == type;
-
     private sealed class SmartEnumConvention : IPropertyAddedConvention
     {
         public void ProcessPropertyAdded(
@@ -40,6 +36,10 @@ public static class SmartEnumConverterExtensions
             if (IsSmartEnum(propertyBuilder.Metadata.ClrType, out var smartEnumType))
                 smartEnumType.Accept(new ConverterVisitor(propertyBuilder));
         }
+
+        // A type derived from TEnum is not supported, because FromValue can return a member of another type.
+        private static bool IsSmartEnum(Type type, [NotNullWhen(true)] out SmartEnumType smartEnumType) =>
+            SmartEnumType.TryGet(type, out smartEnumType) && !smartEnumType.IsFlag && smartEnumType.EnumType == type;
     }
 
     private sealed class ConverterVisitor : ISmartEnumVisitor<IConventionPropertyBuilder>

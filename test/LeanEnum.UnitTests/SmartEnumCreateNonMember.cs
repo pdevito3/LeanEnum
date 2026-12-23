@@ -62,7 +62,7 @@ namespace LeanEnum.UnitTests
 
             public static Operator EqualTo(bool ignoreCase) => CreateNonMember(() => new EqualOperator(ignoreCase));
 
-            public static Operator Create(Func<Operator> factory) => CreateNonMember(factory);
+            public static void Create(Func<Operator> factory) => CreateNonMember(factory);
 
             private sealed class EqualOperator : Operator
             {
@@ -81,7 +81,7 @@ namespace LeanEnum.UnitTests
             {
             }
 
-            public static SlowOperator Copy() => CreateNonMember(() => new SlowOperator("First", 1));
+            public static void Copy() => CreateNonMember(() => new SlowOperator("First", 1));
 
             private static SlowOperator Create(string name, int value)
             {
