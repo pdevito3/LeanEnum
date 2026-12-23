@@ -3,6 +3,7 @@ using System.Linq;
 namespace LeanEnum.MessagePack
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
     using global::MessagePack;
     using global::MessagePack.Formatters;
 
@@ -11,9 +12,10 @@ namespace LeanEnum.MessagePack
     /// </summary>
     /// <typeparam name="TEnum"></typeparam>
     /// <typeparam name="TValue"></typeparam>
-    public sealed class SmartFlagEnumNameFormatter<TEnum, TValue> : IMessagePackFormatter<TEnum>
+    public sealed class SmartFlagEnumNameFormatter<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : IMessagePackFormatter<TEnum>
         where TEnum : SmartFlagEnum<TEnum, TValue>
-        where TValue : struct, IEquatable<TValue>, IComparable<TValue>
+        where TValue : IEquatable<TValue>, IComparable<TValue>
     {
         /// <summary>
         /// 

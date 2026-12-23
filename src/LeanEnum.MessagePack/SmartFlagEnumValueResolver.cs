@@ -1,6 +1,5 @@
 ﻿namespace LeanEnum.MessagePack
 {
-    using System;
     using global::MessagePack;
     using global::MessagePack.Formatters;
 
@@ -33,10 +32,9 @@
 #pragma warning disable S3963 // "static" fields should be initialized inline
             static FormatterCache()
             {
-                if (typeof(T).IsSmartFlagEnum(out var genericArguments))
+                if (typeof(T).IsSmartFlagEnum() && SmartEnumType.TryGet(typeof(T), out var type))
                 {
-                    var formatterType = typeof(SmartFlagEnumValueFormatter<,>).MakeGenericType(genericArguments);
-                    Formatter = (IMessagePackFormatter<T>)Activator.CreateInstance(formatterType);
+                    Formatter = (IMessagePackFormatter<T>)type.Accept(ValueFormatters.Instance);
                 }
             }
 #pragma warning restore S3963 // "static" fields should be initialized inline
