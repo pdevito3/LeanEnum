@@ -3,9 +3,7 @@ namespace LeanEnum.Dapper.UnitTests
     using FluentAssertions;
     using global::Dapper;
     using System;
-    using System.Collections.Generic;
     using System.Data;
-    using System.Reflection;
     using System.Runtime.CompilerServices;
     using Xunit;
 
@@ -17,18 +15,13 @@ namespace LeanEnum.Dapper.UnitTests
         [Fact]
         public void UsingByNameTypeHandler()
         {
-            var originalTypeHandlers = GetSqlMapperTypeHandlers();
+            SqlMapper.HasTypeHandler(typeof(DapperEnumByName)).Should().BeFalse();
 
             _ = DapperEnumByName.SomeValue;
 
-            var modifiedTypeHandlers = GetSqlMapperTypeHandlers();
-
-            VerifyOriginalTypeHandlers(originalTypeHandlers, modifiedTypeHandlers);
-
-            var smartEnumNameTypeHandler =
-                modifiedTypeHandlers.Should().ContainKey(typeof(DapperEnumByName))
-                    .WhoseValue.Should().BeOfType<SmartEnumByNameTypeHandler<DapperEnumByName>>()
-                    .Subject;
+            var smartEnumNameTypeHandler = GetTypeHandler(typeof(DapperEnumByName))
+                .Should().BeOfType<SmartEnumByNameTypeHandler<DapperEnumByName>>()
+                .Subject;
             smartEnumNameTypeHandler.DbType.Should().Be(DbType.String);
             smartEnumNameTypeHandler.IgnoreCase.Should().BeFalse();
         }
@@ -36,90 +29,54 @@ namespace LeanEnum.Dapper.UnitTests
         [Fact]
         public void UsingByValueTypeHandler()
         {
-            var originalTypeHandlers = GetSqlMapperTypeHandlers();
+            SqlMapper.HasTypeHandler(typeof(DapperEnumByValue)).Should().BeFalse();
 
             _ = DapperEnumByValue.SomeValue;
 
-            var modifiedTypeHandlers = GetSqlMapperTypeHandlers();
-
-            VerifyOriginalTypeHandlers(originalTypeHandlers, modifiedTypeHandlers);
-
-            var smartEnumValueTypeHandler =
-                modifiedTypeHandlers.Should().ContainKey(typeof(DapperEnumByValue))
-                    .WhoseValue.Should().BeOfType<SmartEnumByValueTypeHandler<DapperEnumByValue>>()
-                    .Subject;
+            var smartEnumValueTypeHandler = GetTypeHandler(typeof(DapperEnumByValue))
+                .Should().BeOfType<SmartEnumByValueTypeHandler<DapperEnumByValue>>()
+                .Subject;
             smartEnumValueTypeHandler.DbType.Should().Be(DbType.Int32);
         }
 
         [Fact]
-        public void DbTypeAttributeSpecified()
+        public void HandlerSetsDbType()
         {
-            var originalTypeHandlers = GetSqlMapperTypeHandlers();
+            SqlMapper.HasTypeHandler(typeof(DapperEnumWithDbType)).Should().BeFalse();
 
-            _ = DapperEnumWithDbTypeAttribute.SomeValue;
+            _ = DapperEnumWithDbType.SomeValue;
 
-            var modifiedTypeHandlers = GetSqlMapperTypeHandlers();
-
-            VerifyOriginalTypeHandlers(originalTypeHandlers, modifiedTypeHandlers);
-
-            var smartEnumTypeHandler =
-                modifiedTypeHandlers.Should().ContainKey(typeof(DapperEnumWithDbTypeAttribute))
-                    .WhoseValue.Should().BeOfType<SmartEnumByValueTypeHandler<DapperEnumWithDbTypeAttribute>>()
-                    .Subject;
+            var smartEnumTypeHandler = GetTypeHandler(typeof(DapperEnumWithDbType))
+                .Should().BeOfType<DapperEnumWithDbType.Handler>()
+                .Subject;
             smartEnumTypeHandler.DbType.Should().Be(DbType.Int64);
         }
 
         [Fact]
-        public void DoNotSetDbTypeAttributeSpecified()
+        public void HandlerDoesNotSetDbType()
         {
-            var originalTypeHandlers = GetSqlMapperTypeHandlers();
+            SqlMapper.HasTypeHandler(typeof(DapperEnumWithNoDbType)).Should().BeFalse();
 
-            _ = DapperEnumWithDoNotSetDbTypeAttribute.SomeValue;
+            _ = DapperEnumWithNoDbType.SomeValue;
 
-            var modifiedTypeHandlers = GetSqlMapperTypeHandlers();
-
-            VerifyOriginalTypeHandlers(originalTypeHandlers, modifiedTypeHandlers);
-
-            var smartEnumTypeHandler =
-                modifiedTypeHandlers.Should().ContainKey(typeof(DapperEnumWithDoNotSetDbTypeAttribute))
-                    .WhoseValue.Should().BeOfType<SmartEnumByValueTypeHandler<DapperEnumWithDoNotSetDbTypeAttribute>>()
-                    .Subject;
+            var smartEnumTypeHandler = GetTypeHandler(typeof(DapperEnumWithNoDbType))
+                .Should().BeOfType<DapperEnumWithNoDbType.Handler>()
+                .Subject;
             smartEnumTypeHandler.DbType.Should().BeNull();
         }
 
         [Fact]
-        public void IgnoreCaseAttributeSpecified()
+        public void HandlerIgnoresCase()
         {
-            var originalTypeHandlers = GetSqlMapperTypeHandlers();
+            SqlMapper.HasTypeHandler(typeof(DapperEnumWithIgnoreCase)).Should().BeFalse();
 
-            _ = DapperEnumWithIgnoreCaseAttribute.SomeValue;
+            _ = DapperEnumWithIgnoreCase.SomeValue;
 
-            var modifiedTypeHandlers = GetSqlMapperTypeHandlers();
-
-            VerifyOriginalTypeHandlers(originalTypeHandlers, modifiedTypeHandlers);
-
-            var smartEnumNameTypeHandler =
-                modifiedTypeHandlers.Should().ContainKey(typeof(DapperEnumWithIgnoreCaseAttribute))
-                    .WhoseValue.Should().BeOfType<SmartEnumByNameTypeHandler<DapperEnumWithIgnoreCaseAttribute>>()
-                    .Subject;
+            var smartEnumNameTypeHandler = GetTypeHandler(typeof(DapperEnumWithIgnoreCase))
+                .Should().BeOfType<DapperEnumWithIgnoreCase.Handler>()
+                .Subject;
             smartEnumNameTypeHandler.IgnoreCase.Should().Be(true);
             smartEnumNameTypeHandler.DbType.Should().Be(DbType.String);
-        }
-
-        /// <summary>
-        /// Verify that <paramref name="motified"/> contains all of the same items as
-        /// <paramref name="original"/>, plus one additional item.
-        /// </summary>
-        private static void VerifyOriginalTypeHandlers(
-            Dictionary<Type, SqlMapper.ITypeHandler> original,
-            Dictionary<Type, SqlMapper.ITypeHandler> motified)
-        {
-            motified.Should().NotBeSameAs(original);
-            motified.Should().HaveCount(original.Count + 1);
-
-            foreach (var item in original)
-                motified.Should().ContainKey(item.Key)
-                    .WhoseValue.Should().BeSameAs(item.Value);
         }
 
         private sealed class DapperEnumByName : DapperSmartEnum<DapperEnumByName, SmartEnumByNameTypeHandler<DapperEnumByName>>
@@ -140,90 +97,63 @@ namespace LeanEnum.Dapper.UnitTests
             }
         }
 
-        [DbType(DbType.Int64)]
-        private sealed class DapperEnumWithDbTypeAttribute : DapperSmartEnum<DapperEnumWithDbTypeAttribute, SmartEnumByValueTypeHandler<DapperEnumWithDbTypeAttribute>>
+        private sealed class DapperEnumWithDbType : DapperSmartEnum<DapperEnumWithDbType, DapperEnumWithDbType.Handler>
         {
-            public static readonly DapperEnumWithDbTypeAttribute SomeValue = new DapperEnumWithDbTypeAttribute(1);
+            public static readonly DapperEnumWithDbType SomeValue = new DapperEnumWithDbType(1);
 
-            private DapperEnumWithDbTypeAttribute(int value, [CallerMemberName] string name = null) : base(name, value)
+            private DapperEnumWithDbType(int value, [CallerMemberName] string name = null) : base(name, value)
             {
+            }
+
+            public sealed class Handler : SmartEnumByValueTypeHandler<DapperEnumWithDbType>
+            {
+                public Handler()
+                {
+                    DbType = System.Data.DbType.Int64;
+                }
             }
         }
 
-        [DoNotSetDbType]
-        private sealed class DapperEnumWithDoNotSetDbTypeAttribute : DapperSmartEnum<DapperEnumWithDoNotSetDbTypeAttribute, SmartEnumByValueTypeHandler<DapperEnumWithDoNotSetDbTypeAttribute>>
+        private sealed class DapperEnumWithNoDbType : DapperSmartEnum<DapperEnumWithNoDbType, DapperEnumWithNoDbType.Handler>
         {
-            public static readonly DapperEnumWithDoNotSetDbTypeAttribute SomeValue = new DapperEnumWithDoNotSetDbTypeAttribute(1);
+            public static readonly DapperEnumWithNoDbType SomeValue = new DapperEnumWithNoDbType(1);
 
-            private DapperEnumWithDoNotSetDbTypeAttribute(int value, [CallerMemberName] string name = null) : base(name, value)
+            private DapperEnumWithNoDbType(int value, [CallerMemberName] string name = null) : base(name, value)
             {
+            }
+
+            public sealed class Handler : SmartEnumByValueTypeHandler<DapperEnumWithNoDbType>
+            {
+                public Handler()
+                {
+                    DbType = null;
+                }
             }
         }
 
-        [IgnoreCase]
-        private sealed class DapperEnumWithIgnoreCaseAttribute : DapperSmartEnum<DapperEnumWithIgnoreCaseAttribute, SmartEnumByNameTypeHandler<DapperEnumWithIgnoreCaseAttribute>>
+        private sealed class DapperEnumWithIgnoreCase : DapperSmartEnum<DapperEnumWithIgnoreCase, DapperEnumWithIgnoreCase.Handler>
         {
-            public static readonly DapperEnumWithIgnoreCaseAttribute SomeValue = new DapperEnumWithIgnoreCaseAttribute(1);
+            public static readonly DapperEnumWithIgnoreCase SomeValue = new DapperEnumWithIgnoreCase(1);
 
-            private DapperEnumWithIgnoreCaseAttribute(int value, [CallerMemberName] string name = null) : base(name, value)
+            private DapperEnumWithIgnoreCase(int value, [CallerMemberName] string name = null) : base(name, value)
             {
+            }
+
+            public sealed class Handler : SmartEnumByNameTypeHandler<DapperEnumWithIgnoreCase>
+            {
+                public Handler()
+                {
+                    IgnoreCase = true;
+                }
             }
         }
 
-        private static Dictionary<Type, SqlMapper.ITypeHandler> GetSqlMapperTypeHandlers()
+        private static SqlMapper.ITypeHandler GetTypeHandler(Type type)
         {
-            var typeHandlersField = typeof(SqlMapper).GetField("typeHandlers", BindingFlags.Static | BindingFlags.NonPublic);
-            return (Dictionary<Type, SqlMapper.ITypeHandler>)typeHandlersField.GetValue(null);
-        }
-
-        [Collection(TestsThatModifySqlMapperTypeHandlers)]
-        public class PrivateFieldAccessTests
-        {
-            [Fact]
-            public void AccessingTypeHandlersPrivateFieldWorks()
-            {
-                // Dapper doesn't make it easy to verify that a type handler was added, so we use
-                // reflection to get the value of SqlMapper's private field 'typeHandlers'. This
-                // test makes sure that getting that field is successful. If Dapper's
-                // implementation were to change in the future such that this field no longer
-                // exists, we should expect this test to fail.
-
-                var typeHandlers = GetSqlMapperTypeHandlers();
-
-                typeHandlers.Should().NotBeNull();
-            }
-
-            [Fact]
-            public void AddingTypeHandlerChangesValueOfTypeHandlersPrivateField()
-            {
-                // Dapper assigns a new instance of Dictionary<Type, ITypeHandler> to the
-                // 'typeHandlers' field whenever a type handler is added. This test verifies that
-                // that assignment occurs, and that the new dictionary contains all the items from
-                // the old dictionary along with the new type handler. If Dapper's implementation
-                // were to change in the future such that this behavior does not occur, we should
-                // expect this test to fail.
-
-                var originalTypeHandlers = GetSqlMapperTypeHandlers();
-
-                var testTypeHandler = new TestTypeHandler();
-                var typeToHandle = typeof(TestTypeHandlerTargetType);
-                SqlMapper.AddTypeHandler(typeToHandle, testTypeHandler);
-
-                var modifiedTypeHandlers = GetSqlMapperTypeHandlers();
-
-                VerifyOriginalTypeHandlers(originalTypeHandlers, modifiedTypeHandlers);
-
-                modifiedTypeHandlers.Should().ContainKey(typeToHandle)
-                    .WhoseValue.Should().BeSameAs(testTypeHandler);
-            }
-
-            private class TestTypeHandlerTargetType { }
-
-            private class TestTypeHandler : SqlMapper.ITypeHandler
-            {
-                public object Parse(Type destinationType, object value) => throw new NotImplementedException();
-                public void SetValue(IDbDataParameter parameter, object value) => throw new NotImplementedException();
-            }
+#pragma warning disable CS0618 // Dapper has no other public method that returns a type handler.
+            SqlMapper.LookupDbType(type, name: null, demand: false, out var typeHandler);
+#pragma warning restore CS0618
+            return typeHandler;
         }
     }
 }

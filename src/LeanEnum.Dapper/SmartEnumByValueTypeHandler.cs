@@ -1,13 +1,15 @@
 namespace LeanEnum.Dapper
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
 
     /// <summary>
     /// A type handler that maps the <em>value</em> of a <c>SmartEnum</c> with a backing data type
     /// of <see cref="int"/> to a database column.
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
-    public class SmartEnumByValueTypeHandler<TEnum> : SmartEnumByValueTypeHandler<TEnum, int>
+    public class SmartEnumByValueTypeHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum> : SmartEnumByValueTypeHandler<TEnum, int>
         where TEnum : SmartEnum<TEnum, int>
     {
     }
@@ -17,7 +19,8 @@ namespace LeanEnum.Dapper
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
     /// <typeparam name="TValue">The backing data type of the <c>SmartEnum</c>.</typeparam>
-    public class SmartEnumByValueTypeHandler<TEnum, TValue> : SmartEnumTypeHandler<TEnum, TValue>
+    public class SmartEnumByValueTypeHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : SmartEnumTypeHandler<TEnum, TValue>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IComparable<TValue>, IEquatable<TValue>
     {

@@ -88,19 +88,6 @@ namespace LeanEnum.Dapper.UnitTests
             parameterValue.Should().Be(value.Name);
         }
 
-        [Fact]
-        public void ConfigureFromCustomAttribute_SetsIgnoreCaseToTrue_GivenIgnoreCaseAttribute()
-        {
-            var typeHandler = new TestSmartEnumByNameTypeHandler();
-
-            var attribute = new IgnoreCaseAttribute();
-
-            typeHandler.ConfigureFromCustomAttribute(attribute)
-                .Should().BeTrue();
-
-            typeHandler.IgnoreCase.Should().BeTrue();
-        }
-
         private class TestSmartEnumByNameTypeHandler : SmartEnumByNameTypeHandler<TestEnum>
         {
             /// <summary><paramref name="testEnum"/> must not be <see langword="null"/>.</summary>

@@ -2,6 +2,7 @@ namespace LeanEnum.Dapper
 {
     using System;
     using System.Data;
+    using System.Diagnostics.CodeAnalysis;
     using static global::Dapper.SqlMapper;
 
     /// <summary>
@@ -9,7 +10,8 @@ namespace LeanEnum.Dapper
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
     /// <typeparam name="TValue">The backing data type of the <c>SmartEnum</c>.</typeparam>
-    public abstract class SmartEnumTypeHandler<TEnum, TValue> : TypeHandler<TEnum>
+    public abstract class SmartEnumTypeHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : TypeHandler<TEnum>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IComparable<TValue>, IEquatable<TValue>
     {
@@ -45,30 +47,6 @@ namespace LeanEnum.Dapper
         /// class, this parameter will never be <see langword="null"/>.</para>
         /// </param>
         protected abstract object GetParameterValue(TEnum smartEnum);
-
-        /// <summary>
-        /// Configures the type handler from the specified attribute.
-        /// </summary>
-        /// <returns>
-        /// <see langword="true"/> if the type handler was modified, otherwise
-        /// <see langword="false"/>.
-        /// </returns>
-        public virtual bool ConfigureFromCustomAttribute(Attribute customAttribute)
-        {
-            if (customAttribute is DoNotSetDbTypeAttribute)
-            {
-                DbType = null;
-                return true;
-            }
-
-            if (customAttribute is DbTypeAttribute dbTypeAttribute)
-            {
-                DbType = dbTypeAttribute.DbType;
-                return true;
-            }
-
-            return false;
-        }
 
         /// <summary>
         /// Gets exception to be thrown when a database value has an unexpected type.

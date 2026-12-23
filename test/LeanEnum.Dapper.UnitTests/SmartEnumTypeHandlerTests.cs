@@ -62,58 +62,6 @@ namespace LeanEnum.Dapper.UnitTests
             mockParameter.VerifySet(m => m.DbType = It.IsAny<DbType>(), Times.Never());
         }
 
-        [Fact]
-        public void ConfigureFromCustomAttribute_SetsDbTypeToNull_GivenDoNotSetDbTypeAttribute()
-        {
-            var typeHandler = new TestSmartEnumTypeHandler
-            {
-                DbType = DbType.String
-            };
-
-            var attribute = new DoNotSetDbTypeAttribute();
-
-            typeHandler.ConfigureFromCustomAttribute(attribute)
-                .Should().BeTrue();
-
-            typeHandler.DbType.Should().BeNull();
-        }
-
-        [Fact]
-        public void ConfigureFromCustomAttribute_SetsDbTypeAccordingTo_GivenDbTypeAttribute()
-        {
-            var typeHandler = new TestSmartEnumTypeHandler
-            {
-                DbType = null
-            };
-
-            var attribute = new DbTypeAttribute(DbType.String);
-
-            typeHandler.ConfigureFromCustomAttribute(attribute)
-                .Should().BeTrue();
-
-            typeHandler.DbType.Should().Be(DbType.String);
-        }
-
-        [Fact]
-        public void ConfigureFromCustomAttribute_DoesNothing_GivenOtherAttribute()
-        {
-            var typeHandler = new TestSmartEnumTypeHandler
-            {
-                DbType = DbType.String
-            };
-
-            var attribute = new TestAttribute();
-
-            typeHandler.ConfigureFromCustomAttribute(attribute)
-                .Should().BeFalse();
-
-            typeHandler.DbType.Should().Be(DbType.String);
-        }
-
-        private class TestAttribute : Attribute
-        {
-        }
-
         private class TestSmartEnumTypeHandler : SmartEnumTypeHandler<TestEnum, int>
         {
             public TestSmartEnumTypeHandler(object getParameterValueReturnValue = null)

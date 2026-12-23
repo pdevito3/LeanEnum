@@ -1,6 +1,7 @@
 namespace LeanEnum.Dapper
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
 
     /// <summary>
     /// A base type to use for creating smart enums with a backing data type of <see cref="int"/>
@@ -8,7 +9,8 @@ namespace LeanEnum.Dapper
     /// by this method maps the <em>value</em> of a <c>SmartEnum</c> to a database column.
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
-    public abstract class DapperSmartEnumByValue<TEnum> : DapperSmartEnumByValue<TEnum, int>
+    public abstract class DapperSmartEnumByValue<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum> : DapperSmartEnumByValue<TEnum, int>
         where TEnum : DapperSmartEnumByValue<TEnum, int>
     {
         /// <inheritdoc/>
@@ -24,7 +26,8 @@ namespace LeanEnum.Dapper
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
     /// <typeparam name="TValue">The backing data type of the <c>SmartEnum</c>.</typeparam>
-    public abstract class DapperSmartEnumByValue<TEnum, TValue> : DapperSmartEnum<TEnum, TValue, SmartEnumByValueTypeHandler<TEnum, TValue>>
+    public abstract class DapperSmartEnumByValue<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : DapperSmartEnum<TEnum, TValue, SmartEnumByValueTypeHandler<TEnum, TValue>>
         where TEnum : DapperSmartEnumByValue<TEnum, TValue>
         where TValue : IEquatable<TValue>, IComparable<TValue>
     {

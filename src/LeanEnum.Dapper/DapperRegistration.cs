@@ -2,6 +2,7 @@ namespace LeanEnum.Dapper
 {
     using global::Dapper;
     using System;
+    using System.Diagnostics.CodeAnalysis;
 
     /// <summary>
     /// A static class responsible for ensuring that the SmartEnum type handler specified by
@@ -14,7 +15,8 @@ namespace LeanEnum.Dapper
     /// The type of <see cref="SmartEnumTypeHandler{TEnum, TValue}"/> to register for a given
     /// <c>SmartEnum</c> type.
     /// </typeparam>
-    public static class DapperRegistration<TEnum, TSmartEnumTypeHandler>
+    public static class DapperRegistration<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TSmartEnumTypeHandler>
         where TEnum : SmartEnum<TEnum, int>
         where TSmartEnumTypeHandler : SmartEnumTypeHandler<TEnum, int>, new()
     {
@@ -42,19 +44,15 @@ namespace LeanEnum.Dapper
     /// The type of <see cref="SmartEnumTypeHandler{TEnum, TValue}"/> to register for a given
     /// <c>SmartEnum</c> type.
     /// </typeparam>
-    public static class DapperRegistration<TEnum, TValue, TSmartEnumTypeHandler>
+    public static class DapperRegistration<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue, TSmartEnumTypeHandler>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IEquatable<TValue>, IComparable<TValue>
         where TSmartEnumTypeHandler : SmartEnumTypeHandler<TEnum, TValue>, new()
     {
         static DapperRegistration()
         {
-            var typeHandler = new TSmartEnumTypeHandler();
-
-            foreach (var customAttribute in Attribute.GetCustomAttributes(typeof(TEnum), false))
-                typeHandler.ConfigureFromCustomAttribute(customAttribute);
-
-            SqlMapper.AddTypeHandler(typeof(TEnum), typeHandler);
+            SqlMapper.AddTypeHandler(typeof(TEnum), new TSmartEnumTypeHandler());
         }
 
         /// <summary>

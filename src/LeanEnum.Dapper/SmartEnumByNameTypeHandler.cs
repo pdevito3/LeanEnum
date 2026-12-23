@@ -1,13 +1,15 @@
 namespace LeanEnum.Dapper
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
 
     /// <summary>
     /// A type handler that maps the <em>name</em> of a <c>SmartEnum</c> with a backing data type
     /// of <see cref="int"/> to a database column.
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
-    public class SmartEnumByNameTypeHandler<TEnum> : SmartEnumByNameTypeHandler<TEnum, int>
+    public class SmartEnumByNameTypeHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum> : SmartEnumByNameTypeHandler<TEnum, int>
         where TEnum : SmartEnum<TEnum, int>
     {
     }
@@ -17,7 +19,8 @@ namespace LeanEnum.Dapper
     /// </summary>
     /// <typeparam name="TEnum">The type of the <c>SmartEnum</c>.</typeparam>
     /// <typeparam name="TValue">The backing data type of the <c>SmartEnum</c>.</typeparam>
-    public class SmartEnumByNameTypeHandler<TEnum, TValue> : SmartEnumTypeHandler<TEnum, TValue>
+    public class SmartEnumByNameTypeHandler<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : SmartEnumTypeHandler<TEnum, TValue>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IComparable<TValue>, IEquatable<TValue>
     {
@@ -50,21 +53,6 @@ namespace LeanEnum.Dapper
         protected override object GetParameterValue(TEnum smartEnum)
         {
             return smartEnum.Name;
-        }
-
-        /// <inheritdoc/>
-        public override bool ConfigureFromCustomAttribute(Attribute customAttribute)
-        {
-            if (base.ConfigureFromCustomAttribute(customAttribute))
-                return true;
-
-            if (customAttribute is IgnoreCaseAttribute)
-            {
-                IgnoreCase = true;
-                return true;
-            }
-
-            return false;
         }
     }
 }
