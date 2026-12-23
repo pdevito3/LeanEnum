@@ -172,6 +172,43 @@ public class SmartEnumMemberAnalyzerTests
         """);
 
     [Theory]
+    [InlineData("""(A, B) = (new("A", 1), new("B", 2));""")]
+    [InlineData("""((A, _hidden), B) = ((new("A", 1), A), Create());""")]
+    [InlineData("""(A, _hidden) = (new("A", 1), {|LE003:new("X", 3)|});""")]
+    [InlineData("""A ??= new("A", 1);""")]
+    [InlineData("""_hidden ??= {|LE003:new("X", 3)|};""")]
+    [InlineData("""A = _hidden = new("A", 1);""")]
+    [InlineData("""_hidden = A = new("A", 1);""")]
+    [InlineData("""_hidden = _other = {|LE003:new("X", 3)|};""")]
+    public Task FindsEachTargetOfAssignmentInStaticConstructor(string statement) => Verify($$"""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static Color A, B;
+            private static Color _hidden, _other;
+            static Color() { {{statement}} }
+            private Color(string name, int value) : base(name, value) { }
+            private static Color Create() => new("B", 2);
+        }
+        """);
+
+    [Theory]
+    [InlineData("", """new("Blue", 2)""")]
+    [InlineData("""public static readonly Color Blue = Make();""", """new("Blue", 2)""")]
+    [InlineData("""private static readonly Func<Color> Later = Make;""", """{|LE003:new("Blue", 2)|}""")]
+    [InlineData("""private static readonly Color Hidden = Make();""", """{|LE003:new("Blue", 2)|}""")]
+    [InlineData("""private static Color Run(Func<Color> factory) => factory(); public static Color Get() => Run(Make);""", """{|LE003:new("Blue", 2)|}""")]
+    public Task AcceptsMethodGroupForCreateNonMember(string member, string creation) => Verify($$"""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", 1);
+            {{member}}
+            public static Color Copy() => CreateNonMember(Make);
+            private Color(string name, int value) : base(name, value) { }
+            private static Color Make() => {{creation}};
+        }
+        """);
+
+    [Theory]
     [InlineData("""private static Color Default = {|LE002:Pick()|};""")]
     [InlineData("""private static Color Default = {|LE002:PickNext()|};""")]
     [InlineData("""private static Color Default = {|LE002:Favorite|};""")]

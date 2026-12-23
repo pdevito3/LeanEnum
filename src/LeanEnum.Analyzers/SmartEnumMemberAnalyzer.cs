@@ -96,15 +96,15 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
     /// <summary>Gets whether the place of <paramref name="operation"/> permits a new instance of the enum.</summary>
     private static bool CanCreate(
         IOperation operation, ISymbol container, INamedTypeSymbol smartEnum, SmartEnumTypes types) =>
-        (FindFunction(operation), container) switch
+        (operation as IMethodReferenceOperation ?? FindFunction(operation), container) switch
         {
             // LE001 reports the field if it is in a derived type.
             (null, IFieldSymbol field) => IsSame(types.FindEnumOfMember(field), smartEnum),
             (null, IMethodSymbol { MethodKind: MethodKind.StaticConstructor }) =>
                 IsSame(container.ContainingType, smartEnum) &&
-                FindAssignedField(operation) is { } field &&
-                IsSame(types.FindEnumOfMember(field), smartEnum),
-            (IAnonymousFunctionOperation { Parent: IDelegateCreationOperation { Parent: IArgumentOperation { Parent: IInvocationOperation call } } }, _) =>
+                FindTargets(operation).OfType<IFieldReferenceOperation>()
+                    .Any(target => IsSame(types.FindEnumOfMember(target.Field), smartEnum)),
+            ({ Parent: IDelegateCreationOperation { Parent: IArgumentOperation { Parent: IInvocationOperation call } } }, _) =>
                 call.TargetMethod.Name == CreateNonMember &&
                 types.IsBase(call.TargetMethod.ContainingType) &&
                 IsSame(call.TargetMethod.ContainingType.TypeArguments[0], smartEnum),
@@ -118,8 +118,19 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
         FindFunction(operation) is null &&
         FindResult(operation).Parent is IReturnOperation { Kind: OperationKind.Return };
 
-    private static IFieldSymbol? FindAssignedField(IOperation value) =>
-        FindResult(value).Parent is ISimpleAssignmentOperation { Target: IFieldReferenceOperation target } ? target.Field : null;
+    /// <summary>Gets each target that a chain of assignments or a deconstruction gives <paramref name="value"/> to.</summary>
+    private static IEnumerable<IOperation> FindTargets(IOperation value)
+    {
+        value = FindResult(value);
+        return value.Parent switch
+        {
+            IAssignmentOperation assignment and not ICompoundAssignmentOperation =>
+                FindTargets(assignment).Prepend(assignment.Target),
+            ITupleOperation tuple =>
+                FindTargets(tuple).OfType<ITupleOperation>().Select(target => target.Elements[tuple.Elements.IndexOf(value)]),
+            _ => Enumerable.Empty<IOperation>(),
+        };
+    }
 
     /// <summary>Gets the outermost expression that has <paramref name="value"/> as its result.</summary>
     private static IOperation FindResult(IOperation value)
@@ -204,8 +215,7 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
         SymbolAnalysisContext context, INamedTypeSymbol smartEnum, IReadOnlyCollection<Use> uses, SmartEnumTypes types)
     {
         var usedElsewhere = new HashSet<ISymbol>(
-            uses.Where(use => use.Operation is IMethodReferenceOperation ||
-                !CanCreate(use.Operation, use.Container, smartEnum, types)).Select(use => use.Method),
+            uses.Where(use => !CanCreate(use.Operation, use.Container, smartEnum, types)).Select(use => use.Method),
             SymbolEqualityComparer.Default);
 
         foreach (var use in uses)
