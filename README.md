@@ -2,6 +2,15 @@
 
 LeanEnum is an independent fork of [Ardalis.SmartEnum](https://github.com/ardalis/SmartEnum) 8.2.0. It is not affiliated with or endorsed by the upstream project.
 
+The type names and most of the API are the same. These are the main differences:
+
+- The library does not use reflection to find enum members or to create converters and formatters.
+- The core package and `LeanEnum.SystemTextJson` work with trimming and Native AOT.
+- The first lookup in an enum, `SmartFlagEnum` lookups and the EF Core converter do less work. To measure the time and the allocations on your machine, run [`benchmarks/LeanEnum.Comparison/run.sh`](benchmarks/LeanEnum.Comparison/run.sh).
+- An analyzer reports enum declarations that the library cannot support. See [Declaration rules](#declaration-rules).
+
+To move from Ardalis.SmartEnum, see the [migration guide](docs/migration.md).
+
 ## Table Of Contents
 
 - [Table Of Contents](#table-of-contents)
@@ -9,6 +18,7 @@ LeanEnum is an independent fork of [Ardalis.SmartEnum](https://github.com/ardali
 - [Install](#install)
   * [Target frameworks](#target-frameworks)
 - [Usage](#usage)
+  * [Declaration rules](#declaration-rules)
   * [List](#list)
   * [FromName()](#fromname)
   * [FromValue()](#fromvalue)
@@ -21,6 +31,7 @@ LeanEnum is an independent fork of [Ardalis.SmartEnum](https://github.com/ardali
   * [FromValue()](#fromvalue-1)
   * [FromValueToString()](#fromvaluetostring)
   * [BitWiseOrOperator](#bitwiseoroperator)
+  * [Working with a System.Type](#working-with-a-systemtype)
   * [Persisting with EF Core 2.1 or higher](#persisting-with-ef-core-21-or-higher)
   * [Using LeanEnum.EFCore](#using-leanenumefcore)
   * [AutoFixture support](#autofixture-support)
@@ -29,7 +40,6 @@ LeanEnum is an independent fork of [Ardalis.SmartEnum](https://github.com/ardali
   * [DapperSmartEnum](#dappersmartenum)
   * [Case Insensitive String Enum](#case-insensitive-string-enum)
   * [Name Validation Attribute](#name-validation-attribute)
-  * [Examples in the Real World](#examples-in-the-real-world)
   * [References](#references)
 
 # Smart Enum
@@ -252,6 +262,16 @@ public abstract class ReservationStatus : SmartEnum<ReservationStatus>
 }
 ```
 
+### Declaration rules
+
+An enum registers each member in its constructor, and the first lookup runs the static constructor of the enum. For this reason, declare each member as a `public static readonly` field of the enum type itself. The core package contains an analyzer that reports other declarations as errors:
+
+| Rule | Error |
+| --- | --- |
+| `LE001` | A type derived from the enum declares a public static member of the enum. A lookup does not run the static constructor of the derived type, so the member can be absent. Declare the field in the enum, as `EmployeeType` does above. |
+| `LE002` | A static initializer looks up members before all of them exist. Move the field below the last member. |
+| `LE003` | An instance is created outside a public static field initializer or the static constructor of the enum. An instance that is created before the first lookup becomes a member. An instance that is created later does not. |
+
 ### List
 
 You can list all of the available options using the enum's static `List` property:
@@ -394,12 +414,13 @@ public class SmartFlagTestEnum : SmartFlagEnum<SmartFlagTestEnum>
     }
 ```
 
-This behaviour can be disabled by applying the `AllowUnsafeFlagEnumValuesAttribute` to the smart enum class.  Note: If power of two values are not provided the SmarFlagEnum will not behave as expected!
+This behaviour can be disabled by overriding `AllowUnsafeFlagEnumValues` in the smart enum class.  Note: If power of two values are not provided the SmarFlagEnum will not behave as expected!
 
 ```csharp
-[AllowUnsafeFlagEnumValues]
 public class SmartFlagTestEnum : SmartFlagEnum<SmartFlagTestEnum>
     {
+        protected override bool AllowUnsafeFlagEnumValues => true;
+
         public static readonly SmartFlagTestEnum None = new SmartFlagTestEnum(nameof(None), 0);
         public static readonly SmartFlagTestEnum Card = new SmartFlagTestEnum(nameof(Card), 1);
         public static readonly SmartFlagTestEnum Cash = new SmartFlagTestEnum(nameof(Cash), 2);
@@ -578,12 +599,13 @@ if (TestFlagEnum.TryFromValue(3, out var myFlagEnums))
 }
 ```
 
-Note: Negative values other than (-1) passed into this method will cause a `NegativeValueArgumentException` to be thrown, this behaviour can be disabled by applying the `AllowNegativeInput` attribute to the desired `SmartFlagEnum` class.
+Note: Negative values other than (-1) passed into this method will cause a `NegativeValueArgumentException` to be thrown, this behaviour can be disabled by overriding `AllowNegativeInputValues` in the desired `SmartFlagEnum` class.
 
 ```csharp
-[AllowNegativeInput]
 public class SmartFlagTestEnum : SmartFlagEnum<SmartFlagTestEnum>
     {
+        protected override bool AllowNegativeInputValues => true;
+
         public static readonly SmartFlagTestEnum None = new SmartFlagTestEnum(nameof(None), 0);
         public static readonly SmartFlagTestEnum Card = new SmartFlagTestEnum(nameof(Card), 1);
 
@@ -612,7 +634,7 @@ if (TestFlagEnum.TryFromValueToString(3, out var myFlagEnumsAsString))
 }
 ```
 
-Note: Negative values other than (-1) passed into this method will cause a `NegativeValueArgumentException` to be thrown, this behaviour can be disabled by applying the `AllowNegativeInput` attribute to the desired `SmartFlagEnum` class.
+Note: Negative values other than (-1) passed into this method will cause a `NegativeValueArgumentException` to be thrown, this behaviour can be disabled by overriding `AllowNegativeInputValues` in the desired `SmartFlagEnum` class.
 
 ### BitWiseOrOperator
 
@@ -627,6 +649,41 @@ This will only work where the type of the `SmartFlagEnum` has been specified as 
 ```csharp
 var myFlagEnums = TestFlagEnumDecimal.FromValue((int)TestFlagEnum.One | (int)TestFlagEnum.Two);
 ```
+
+### Working with a System.Type
+
+When the enum is known only as a `System.Type`, use `SmartEnumType`. `Members` and `Names` have the same order as `List`.
+
+```csharp
+if (SmartEnumType.TryGet(typeof(TestEnum), out var smartEnumType))
+{
+    foreach (var name in smartEnumType.Names)
+        Console.WriteLine(name);
+}
+```
+
+To create a generic type for the enum, pass an `ISmartEnumVisitor<TResult>` to `Accept`. The library calls `Visit<TEnum, TValue>()` with the type arguments of the enum, or `VisitFlag<TEnum, TValue>()` for a `SmartFlagEnum`. This example creates a Dapper type handler:
+
+```csharp
+public sealed class TypeHandlerFactory : ISmartEnumVisitor<SqlMapper.ITypeHandler>
+{
+    public SqlMapper.ITypeHandler Visit<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>()
+        where TEnum : SmartEnum<TEnum, TValue>
+        where TValue : IEquatable<TValue>, IComparable<TValue> =>
+        new SmartEnumByNameTypeHandler<TEnum, TValue>();
+
+    public SqlMapper.ITypeHandler VisitFlag<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>()
+        where TEnum : SmartFlagEnum<TEnum, TValue>
+        where TValue : IEquatable<TValue>, IComparable<TValue> =>
+        throw new NotSupportedException();
+}
+
+SqlMapper.ITypeHandler handler = smartEnumType.Accept(new TypeHandlerFactory());
+```
+
+A generic method of your own that calls a static method such as `List` needs the same `DynamicallyAccessedMembers` attribute on `TEnum` when you publish with trimming or Native AOT.
 
 ### Persisting with EF Core 2.1 or higher
 
@@ -670,6 +727,8 @@ protected override void OnModelCreating(ModelBuilder modelBuilder)
     modelBuilder.ConfigureSmartEnum();
 }
 ```
+
+Both methods use the model that EF Core builds. Properties that you ignore, with `[NotMapped]` or `Ignore()`, and properties without a setter are not mapped.
 
 ## AutoFixture support
 
@@ -776,23 +835,45 @@ public class TestEnumByValue : DapperSmartEnumByValue<TestEnumByValue>
 }
 ```
 
-Inheritors of `DapperSmartEnum` can be decorated with custom attributes in order to configure
-its type handler. Use `DbTypeAttribute` (e.g. `[DbType(DbType.String)]`) to specify that parameters
-should have their `DbType` property set to the specified value. Use `DoNotSetDbTypeAttribute` (e.g.
-`[DoNotSetDbType]`) to specify that parameters should not have their `DbType` property set. Use
-`IgnoreCaseAttribute` (e.g. `[IgnoreCase]`) when inheriting from `DapperSmartEnumByName` to specify
-that database values do not need to match the case of a SmartEnum Name.
+To configure the type handler, derive a class from `SmartEnumByNameTypeHandler` or `SmartEnumByValueTypeHandler`, set
+its properties in the constructor, and pass the class to `DapperSmartEnum`:
+
+- `DbType` is the `DbType` that parameters get. If it is `null`, the handler does not set the `DbType` of parameters.
+- `IgnoreCase` specifies that database values do not need to match the case of a SmartEnum Name. Only
+  `SmartEnumByNameTypeHandler` has this property.
+
+```csharp
+public class TestEnumHandler : SmartEnumByNameTypeHandler<TestEnum>
+{
+    public TestEnumHandler()
+    {
+        DbType = System.Data.DbType.AnsiString;
+        IgnoreCase = true;
+    }
+}
+
+public class TestEnum : DapperSmartEnum<TestEnum, TestEnumHandler>
+{
+    public static readonly TestEnum One = new TestEnum(1);
+    public static readonly TestEnum Two = new TestEnum(2);
+
+    protected TestEnum(int value, [CallerMemberName] string name = null) : base(name, value)
+    {
+    }
+}
+```
 
 ### Case Insensitive String Enum
 
 When creating enums of strings, the default behaviour of SmartEnum is to compare the strings with a case sensitive comparer.
-It is possible to specify a different equality comparer for the enum values, for example a case insensitive one:
+To use a different equality comparer for the enum values, for example a case insensitive one, override `ValueComparer`:
 
 ```csharp
-[SmartEnumStringComparer(StringComparison.InvariantCultureIgnoreCase)]
 public class CaseInsensitiveEnum : SmartEnum<CaseInsensitiveEnum, string>
 {
     protected CaseInsensitiveEnum(string name, string value) : base(name, value) { }
+
+    protected override IEqualityComparer<string> ValueComparer => StringComparer.InvariantCultureIgnoreCase;
 
     public static CaseInsensitiveEnum One = new CaseInsensitiveEnum("One", "one");
     public static CaseInsensitiveEnum Two = new CaseInsensitiveEnum("Two", "two");
@@ -832,12 +913,6 @@ public class ExampleModel
     public string CaseInsensitiveExample { get; set; } // "Foo", "foo", etc. allowed; null also allowed here
 }
 ```
-
-## Examples in the Real World
-
-- [Race](https://github.com/pdevito3/PeakLimsApi/blob/main/PeakLims/src/PeakLims/Domain/Races/Race.cs)
-
-[Search for more](https://github.com/search?l=C%23&q=LeanEnum&type=Code)
 
 ## References
 

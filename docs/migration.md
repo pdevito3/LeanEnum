@@ -1,0 +1,268 @@
+# Move from Ardalis.SmartEnum to LeanEnum
+
+This guide lists each difference between Ardalis.SmartEnum 8.2.0 and LeanEnum. If it does not list a behavior, the two libraries should behave the same.
+
+## Change the packages and namespaces
+
+Replace each package reference and namespace. The type names, such as `SmartEnum<TEnum>`, stay the same.
+
+| Before | After |
+| --- | --- |
+| `Ardalis.SmartEnum` | `LeanEnum` |
+| `Ardalis.SmartEnum.<Package>` | `LeanEnum.<Package>` |
+| `SmartEnum.EFCore` (namespace) | `LeanEnum.EFCore` |
+
+The packages do not target .NET 6 or .NET 7. They target .NET 8, .NET 10 and .NET Standard 2.0. `LeanEnum.EFCore` uses EF Core 8 on .NET 8 and EF Core 10 on .NET 10.
+
+## Declare each member in the enum
+
+Upstream scanned assemblies for the members of an enum. In LeanEnum, the constructor registers each instance, and the first lookup runs the static constructor of the enum. These declarations give a different result, so an analyzer in the core package reports them as errors.
+
+### LE001: a derived type declares members
+
+A lookup does not run the static constructor of a derived type, so the members can be absent. Move the fields to the enum.
+
+```csharp
+// Before
+public abstract class Shape : SmartEnum<Shape>
+{
+    protected Shape(string name, int value) : base(name, value) { }
+}
+
+public sealed class RoundShape : Shape
+{
+    public static readonly Shape Circle = new RoundShape("Circle", 1);
+
+    private RoundShape(string name, int value) : base(name, value) { }
+}
+
+// After
+public abstract class Shape : SmartEnum<Shape>
+{
+    public static readonly Shape Circle = new RoundShape("Circle", 1);
+
+    protected Shape(string name, int value) : base(name, value) { }
+}
+
+public sealed class RoundShape : Shape
+{
+    internal RoundShape(string name, int value) : base(name, value) { }
+}
+```
+
+### LE002: a static initializer looks up members too early
+
+Upstream threw a `TypeInitializationException`. In LeanEnum, `List`, `FromName` and `FromValue` see only the members that already exist, and later lookups do not find the other members. Move the field below the last member.
+
+```csharp
+// Before
+public static readonly Status Default = FromValue(1);
+public static readonly Status Open = new Status("Open", 1);
+
+// After
+public static readonly Status Open = new Status("Open", 1);
+public static readonly Status Default = FromValue(1);
+```
+
+### LE003: an instance is created in another place
+
+Each instance that is created before the first lookup becomes a member. Upstream used only public static fields. An instance in a non-public field, in a static property or in a method can therefore enter `List`, or have the same name as a member and make the lookup throw. An instance that is created after the first lookup is not a member.
+
+```csharp
+// Before
+public static Status Open { get; } = new Status("Open", 1);
+
+// After
+public static readonly Status Open = new Status("Open", 1);
+```
+
+Two enums whose static constructors use each other can also give an incomplete `List`. The analyzer does not find this case.
+
+## Replace the attributes with overrides
+
+LeanEnum does not read attributes from the enum. Override a property instead. The library reads the property from one member, so return the same result for all members.
+
+### Value comparer
+
+`SmartEnumStringComparerAttribute` and `SmartEnumComparerAttribute<T>` are gone.
+
+```csharp
+// Before
+[SmartEnumStringComparer(StringComparison.InvariantCultureIgnoreCase)]
+public sealed class Color : SmartEnum<Color, string>
+{
+    // members and constructor
+}
+
+// After
+public sealed class Color : SmartEnum<Color, string>
+{
+    // members and constructor
+
+    protected override IEqualityComparer<string> ValueComparer => StringComparer.InvariantCultureIgnoreCase;
+}
+```
+
+### Flag enum values
+
+`AllowNegativeInputValuesAttribute` and `AllowUnsafeFlagEnumValuesAttribute` are gone.
+
+```csharp
+// Before
+[AllowNegativeInputValues]
+[AllowUnsafeFlagEnumValues]
+public sealed class Access : SmartFlagEnum<Access>
+{
+    // members and constructor
+}
+
+// After
+public sealed class Access : SmartFlagEnum<Access>
+{
+    // members and constructor
+
+    protected override bool AllowNegativeInputValues => true;
+    protected override bool AllowUnsafeFlagEnumValues => true;
+}
+```
+
+### Dapper
+
+`DbTypeAttribute`, `DoNotSetDbTypeAttribute`, `IgnoreCaseAttribute` and the `ConfigureFromCustomAttribute` methods are gone. Set `DbType` and `IgnoreCase` in a type handler. To replace `[DoNotSetDbType]`, set `DbType` to `null`.
+
+```csharp
+// Before
+[IgnoreCase]
+[DbType(DbType.AnsiString)]
+public sealed class Status : DapperSmartEnumByName<Status>
+{
+    // members and constructor
+}
+
+// After
+public sealed class StatusHandler : SmartEnumByNameTypeHandler<Status>
+{
+    public StatusHandler()
+    {
+        IgnoreCase = true;
+        DbType = System.Data.DbType.AnsiString;
+    }
+}
+
+public sealed class Status : DapperSmartEnum<Status, StatusHandler>
+{
+    // members and constructor
+}
+```
+
+## Check code that uses these APIs
+
+### Core
+
+- `List` returns a read-only collection that is created once. For a `SmartFlagEnum`, upstream made a new list for each call. A cast to `List<TEnum>` now fails.
+- If two public static fields refer to the same instance, `List` contains the instance once. Upstream listed it once for each field.
+- The base class `SmartFlagEngine` is gone. Use the `FromValue` methods of `SmartFlagEnum`.
+- `SmartEnumNameAttribute` also accepts a type that inherits from `SmartEnum<TEnum, TValue>` through another type. Upstream accepted only a direct base type.
+- `SmartEnumType` and `ISmartEnumVisitor<TResult>` are new. Use them in place of `MakeGenericType` when you know the enum only as a `System.Type`.
+
+```csharp
+// Before
+var handlerType = typeof(SmartEnumByNameTypeHandler<,>).MakeGenericType(enumType, valueType);
+var handler = (SqlMapper.ITypeHandler)Activator.CreateInstance(handlerType);
+
+// After: TypeHandlerFactory implements ISmartEnumVisitor<SqlMapper.ITypeHandler>
+SmartEnumType.TryGet(enumType, out var smartEnumType);
+var handler = smartEnumType.Accept(new TypeHandlerFactory());
+```
+
+The [README](../README.md#working-with-a-systemtype) contains the full code of this visitor.
+
+### SmartFlagEnum
+
+- `TryFromValueToString` formats the result of `TryFromValue`. Upstream threw an exception for some values that `TryFromValue` accepts. An example is a combination that does not use consecutive flags.
+- A lookup in a flag enum without members, or with only a zero member, does not throw because of the enum. It returns the result, or reports that the value was not found.
+- An enum with a gap directly after zero, for example only 0 and 3, throws `SmartFlagEnumDoesNotContainPowerOfTwoValuesException`. Upstream did not return from the call.
+- If a value matches the same name twice, `FromValueToString` separates the names with a comma, as it does for other names.
+- `FromValue` throws `NotSupportedException` for a value type that is not a built-in number type or `char`. Upstream read the static `MaxValue` field of the type.
+
+```csharp
+// Read = 1, Write = 2, Execute = 4
+
+// Before: throws SmartFlagEnumDoesNotContainPowerOfTwoValuesException
+// After: returns true, and names is "Read, Execute"
+Access.TryFromValueToString(5, out var names);
+```
+
+### EF Core
+
+- `ConfigureSmartEnum` uses the model that EF Core builds. It no longer scans the CLR properties of each entity type.
+- A property that you exclude with `Ignore()` stays excluded. With the `ModelBuilder` overload, upstream mapped it again.
+- A property without a setter is not mapped. Upstream tried to map it, and EF Core threw an exception.
+- The `ModelConfigurationBuilder` overload also finds properties of entity types that have no `DbSet` property.
+- An unknown value in the database throws `SmartEnumNotFoundException`.
+
+```csharp
+// Before
+catch (TargetInvocationException e) when (e.InnerException is SmartEnumNotFoundException)
+
+// After
+catch (SmartEnumNotFoundException)
+```
+
+### ASP.NET Core model binding
+
+- An unknown name throws `SmartEnumNotFoundException`. Upstream threw a `TargetInvocationException` with this exception inside it, as in EF Core.
+
+### MessagePack and Utf8Json
+
+- The name resolvers and name formatters accept an enum with string values. Upstream threw a `TypeInitializationException`.
+- The formatters no longer have the `struct` constraint on `TValue`. A value formatter for a type that it does not support, such as `string`, throws `ArgumentOutOfRangeException`.
+- `LeanEnum.MessagePack` uses MessagePack 2.5.315 in place of 2.5.192.
+
+## Add an attribute to generic code that you trim
+
+The core package and `LeanEnum.SystemTextJson` have no trim or Native AOT warnings. If a generic method or type of yours calls static members of an enum and you publish it with trimming, add the attribute that keeps the static constructor.
+
+```csharp
+// Before
+public static string[] NamesOf<TEnum>() where TEnum : SmartEnum<TEnum> =>
+    SmartEnum<TEnum>.List.Select(x => x.Name).ToArray();
+
+// After
+public static string[] NamesOf<
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum>()
+    where TEnum : SmartEnum<TEnum> =>
+    SmartEnum<TEnum>.List.Select(x => x.Name).ToArray();
+```
+
+## Upstream tests that changed
+
+LeanEnum runs the 431 upstream tests, except for the tests in this list.
+
+Removed, because the API that they test is gone:
+
+- `SmartEnumTypeHandlerTests.ConfigureFromCustomAttribute_SetsDbTypeToNull_GivenDoNotSetDbTypeAttribute`
+- `SmartEnumTypeHandlerTests.ConfigureFromCustomAttribute_SetsDbTypeAccordingTo_GivenDbTypeAttribute`
+- `SmartEnumTypeHandlerTests.ConfigureFromCustomAttribute_DoesNothing_GivenOtherAttribute`
+- `SmartEnumByNameTypeHandlerTests.ConfigureFromCustomAttribute_SetsIgnoreCaseToTrue_GivenIgnoreCaseAttribute`
+
+Removed, because they test a private field of Dapper that the other tests no longer read:
+
+- `DapperSmartEnumTests.PrivateFieldAccessTests.AccessingTypeHandlersPrivateFieldWorks`
+- `DapperSmartEnumTests.PrivateFieldAccessTests.AddingTypeHandlerChangesValueOfTypeHandlersPrivateField`
+
+Renamed, and set the options in a type handler:
+
+- `DapperSmartEnumTests.DbTypeAttributeSpecified` is now `HandlerSetsDbType`.
+- `DapperSmartEnumTests.DoNotSetDbTypeAttributeSpecified` is now `HandlerDoesNotSetDbType`.
+- `DapperSmartEnumTests.IgnoreCaseAttributeSpecified` is now `HandlerIgnoresCase`.
+
+Changed test enums, with the same assertions:
+
+- `CaseInsensitiveEnum`, `CaseSensitiveEnum`, `AllowNegativeAttributeTest` and `SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues` override a property in place of an attribute.
+- `TestBaseEnumWithDerivedValues` now declares the members of its derived types (`LE001`). `SmartEnumList.ReturnsAllBaseAndDerivedSmartEnums`, `SmartEnumStringFromValue.ReturnsDerivedEnumByValue` and the two tests in `SmartEnumEFCoreDbTests` use it.
+
+Changed to pass the build rule against `System.Reflection`, with the same assertions:
+
+- `DapperSmartEnumTests.UsingByNameTypeHandler` and `UsingByValueTypeHandler` get the type handler from Dapper's public API.
+- The not-found tests in `SmartEnumFromName`, `SmartEnumFromValue` and `SmartEnumStringFromValue`, and the tests in `SmartEnumDapperTests`, no longer use `Type.Name`.
