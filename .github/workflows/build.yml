@@ -24,3 +24,7 @@ jobs:
       run: dotnet build LeanEnum.sln --configuration Release
     - name: Test
       run: dotnet test LeanEnum.sln --configuration Release --no-build
+    - name: Publish and run the Native AOT sample
+      run: |
+        dotnet publish samples/LeanEnum.AotSample --configuration Release --output "$RUNNER_TEMP/aot"
+        "$RUNNER_TEMP/aot/LeanEnum.AotSample"

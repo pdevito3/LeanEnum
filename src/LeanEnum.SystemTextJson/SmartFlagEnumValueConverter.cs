@@ -1,5 +1,6 @@
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,7 +11,8 @@ namespace LeanEnum.SystemTextJson;
 /// </summary>
 /// <typeparam name="TEnum"></typeparam>
 /// <typeparam name="TValue"></typeparam>
-public class SmartFlagEnumValueConverter<TEnum, TValue> : JsonConverter<TEnum>
+public class SmartFlagEnumValueConverter<
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : JsonConverter<TEnum>
 where TEnum : SmartFlagEnum<TEnum, TValue>
 where TValue: struct, IEquatable<TValue>, IComparable<TValue>
 {

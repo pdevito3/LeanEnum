@@ -7,6 +7,7 @@
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageTags>enum;smartenum;netstandard2.0;json;system.text.json;converter</PackageTags>
         <AssemblyName>LeanEnum.SystemTextJson</AssemblyName>
+        <IsAotCompatible Condition="'$(TargetFramework)' != 'netstandard2.0'">true</IsAotCompatible>
         <RootNamespace>LeanEnum.SystemTextJson</RootNamespace>
     </PropertyGroup>
     <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
