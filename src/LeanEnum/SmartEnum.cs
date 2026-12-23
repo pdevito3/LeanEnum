@@ -73,6 +73,26 @@ namespace LeanEnum
         }
 
         /// <summary>
+        /// Creates an instance that is not a member, for example a configured copy of a member.
+        /// </summary>
+        /// <remarks>
+        /// The method completes the list of members before it calls <paramref name="factory"/>. Because of this, do not
+        /// call it from a static initializer of <typeparamref name="TEnum"/> that runs before the last member exists.
+        /// </remarks>
+        /// <param name="factory">Creates the instance.</param>
+        /// <returns>The instance that <paramref name="factory"/> returns. Lookups do not find it.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="factory"/> is <c>null</c>.</exception>
+        protected static TEnum CreateNonMember(Func<TEnum> factory)
+        {
+            if (factory is null)
+                ThrowHelper.ThrowArgumentNullException(nameof(factory));
+
+            // An instance that is created after the first lookup is not recorded.
+            _ = Table.SortedMembers;
+            return factory();
+        }
+
+        /// <summary>
         /// Gets the name.
         /// </summary>
         /// <value>A <see cref="String"/> that is the name of the <see cref="SmartEnum{TEnum, TValue}"/>.</value>
