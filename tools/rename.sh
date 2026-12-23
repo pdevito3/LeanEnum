@@ -24,6 +24,9 @@ old="${solutions[0]%.sln}"
 
 export OLD="$old" NEW="$new"
 git grep -lzIF -e "$old" -- ':!LICENSE' | xargs -0 perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g'
+# A Markdown link to a heading has the name in lowercase and without dots.
+OLD="$(tr -d . <<< "$old" | tr '[:upper:]' '[:lower:]')" NEW="$(tr -d . <<< "$new" | tr '[:upper:]' '[:lower:]')" \
+  perl -pi -e 's/\(#[^)]*\K\Q$ENV{OLD}\E/$ENV{NEW}/g' README.md
 
 # Move the deepest paths first, so that each parent directory still exists.
 git ls-files -z | perl -0ne 'chomp; while (length) { $seen{$_}++ or print "$_\0"; s{/?[^/]*$}{} }' \
