@@ -1,164 +1,92 @@
-using LeanEnum;
-using LeanEnum.EFCore;
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Linq;
-using System.Reflection;
+using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 
 namespace LeanEnum.EFCore;
 
 /// <summary>
-/// 
+/// Extension methods that store smart enums by their value.
 /// </summary>
 public static class SmartEnumConverterExtensions
 {
     /// <summary>
-    /// Adds a converter for all properties derived from <see cref="SmartEnum{TValue, TKey}"/>
+    /// Adds a converter for all properties derived from <see cref="SmartEnum{TEnum, TValue}"/>
     /// so that entity framework core can work with it.
     /// </summary>
+    /// <param name="configurationBuilder">The builder that <see cref="DbContext"/> passes to <c>ConfigureConventions</c>.</param>
     public static void ConfigureSmartEnum(this ModelConfigurationBuilder configurationBuilder)
     {
-        var modelBuilder = configurationBuilder.CreateModelBuilder(null);
-        var propertyTypes = modelBuilder.Model.GetEntityTypes()
-            .SelectMany(e => e.ClrType.GetProperties())
-            .Where(p => TypeUtil.IsDerived(p.PropertyType, typeof(SmartEnum<,>)))
-            .Where(p => p.GetCustomAttribute<NotMappedAttribute>() is null)
-            .Select(p => p.PropertyType)
-            .Distinct();
-
-        foreach (var propertyType in propertyTypes)
-        {
-            var (enumType, keyType) = TypeUtil.GetEnumAndValueTypes(propertyType, typeof(SmartEnum<,>));
-            if (enumType != propertyType)
-            {
-                // Only enum types 'TEnum' which extend SmartEnum<TEnum, TValue> are currently supported.
-                continue;
-            }
-
-            var converterType = typeof(SmartEnumConverter<,>).MakeGenericType(propertyType, keyType);
-
-            configurationBuilder.Properties(propertyType)
-                .HaveConversion(converterType);
-        }
+        // Without this call, EF Core takes a smart enum for an entity type and maps the property as a navigation.
+        configurationBuilder.Properties(typeof(SmartEnum<,>));
+        configurationBuilder.Conventions.Add(_ => new SmartEnumConvention());
     }
 
     /// <summary>
-    /// Adds a converter for all properties derived from <see cref="SmartEnum{TValue, TKey}"/>
+    /// Adds a converter for all properties derived from <see cref="SmartEnum{TEnum, TValue}"/>
     /// so that entity framework core can work with it.
     /// </summary>
-    /// <param name="modelBuilder"></param>
+    /// <remarks>Call this method after the entity types are configured.</remarks>
+    /// <param name="modelBuilder">The builder that <see cref="DbContext"/> passes to <c>OnModelCreating</c>.</param>
     public static void ConfigureSmartEnum(this ModelBuilder modelBuilder)
     {
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        var entityTypes = modelBuilder.Model.GetEntityTypes()
+            .Where(entityType => !IsSmartEnum(entityType.ClrType, out _))
+            .Cast<IConventionEntityType>()
+            .ToList();
+
+        foreach (var entityType in entityTypes)
         {
-            var properties = entityType.ClrType.GetProperties()
-                .Where(p => TypeUtil.IsDerived(p.PropertyType, typeof(SmartEnum<,>)))
-                .Where(p => p.GetCustomAttribute<NotMappedAttribute>() is null);
+            foreach (var property in entityType.GetDeclaredProperties())
+                SetConverter(property.Builder);
 
-            foreach (var property in properties)
+            // EF Core has mapped the other smart enum properties as navigations.
+            foreach (var navigation in entityType.GetDeclaredNavigations().ToList())
             {
-                var (enumType, keyType) = TypeUtil.GetEnumAndValueTypes(property.PropertyType, typeof(SmartEnum<,>));
-                if (enumType != property.PropertyType)
-                {
-                    // Only enum types 'TEnum' which extend SmartEnum<TEnum, TValue> are currently supported.
-                    continue;
-                }
-
-                var converterType = typeof(SmartEnumConverter<,>).MakeGenericType(property.PropertyType, keyType);
-
-                var converter = (ValueConverter)Activator.CreateInstance(converterType);
-
-                var propertyBuilder = GetPropertyBuilder(modelBuilder, entityType, property.Name);
-                if (propertyBuilder is null)
-                {
-                    continue;
-                }
-
-                propertyBuilder.HasConversion(converter);
+                var type = navigation.TargetEntityType.ClrType;
+                if (!navigation.IsCollection && IsSmartEnum(type, out _))
+                    SetConverter(entityType.Builder.Property(type, navigation.Name, fromDataAnnotation: true));
             }
         }
     }
 
-    private static PropertyBuilder GetPropertyBuilder(
-        ModelBuilder modelBuilder,
-        IMutableEntityType entityType,
-        string propertyName)
+    // A type derived from TEnum is not supported, because FromValue can return a member of another type.
+    private static bool IsSmartEnum(Type type, [NotNullWhen(true)] out SmartEnumType smartEnumType) =>
+        SmartEnumType.TryGet(type, out smartEnumType) && !smartEnumType.IsFlag && smartEnumType.EnumType == type;
+
+    private static void SetConverter(IConventionPropertyBuilder property)
     {
-        var ownershipPath = new List<IMutableForeignKey>();
-
-        var currEntityType = entityType;
-        while (currEntityType.IsOwned())
-        {
-            var ownership = currEntityType.FindOwnership();
-            if (ownership == null)
-            {
-                return null;
-            }
-
-            ownershipPath.Add(ownership);
-            currEntityType = ownership.PrincipalEntityType;
-        }
-
-        var entityTypeBuilder = modelBuilder.Entity(currEntityType.Name);
-        if (ownershipPath.Count == 0)
-        {
-            return entityTypeBuilder.Property(propertyName);
-        }
-
-        var ownedNavigationBuilder = GetOwnedNavigationBuilder(entityTypeBuilder, ownershipPath);
-        if (ownedNavigationBuilder is null)
-        {
-            return null;
-        }
-
-        return ownedNavigationBuilder.Property(propertyName);
+        if (property is not null && IsSmartEnum(property.Metadata.ClrType, out var smartEnumType))
+            smartEnumType.Accept(new ConverterVisitor(property));
     }
 
-    private static OwnedNavigationBuilder GetOwnedNavigationBuilder(
-        EntityTypeBuilder entityTypeBuilder,
-        List<IMutableForeignKey> ownershipPath)
+    private sealed class SmartEnumConvention : IPropertyAddedConvention
     {
-        OwnedNavigationBuilder ownedNavigationBuilder = null;
-        for (int i = ownershipPath.Count - 1; i >= 0; i--)
-        {
-            var ownership = ownershipPath[i];
+        public void ProcessPropertyAdded(
+            IConventionPropertyBuilder propertyBuilder,
+            IConventionContext<IConventionPropertyBuilder> context) =>
+            SetConverter(propertyBuilder);
+    }
 
-            var navigation = ownership.GetNavigation(pointsToPrincipal: false);
-            if (navigation is null)
-            {
-                return null;
-            }
+    private sealed class ConverterVisitor : ISmartEnumVisitor<IConventionPropertyBuilder>
+    {
+        private readonly IConventionPropertyBuilder _property;
 
-            if (ownedNavigationBuilder is null)
-            {
-                if (ownership.IsUnique)
-                {
-                    ownedNavigationBuilder = entityTypeBuilder.OwnsOne(ownership.DeclaringEntityType.Name, navigation.Name);
-                }
-                else
-                {
-                    ownedNavigationBuilder = entityTypeBuilder.OwnsMany(ownership.DeclaringEntityType.Name, navigation.Name);
-                }
-            }
-            else
-            {
-                if (ownership.IsUnique)
-                {
-                    ownedNavigationBuilder = ownedNavigationBuilder.OwnsOne(ownership.DeclaringEntityType.Name, navigation.Name);
-                }
-                else
-                {
-                    ownedNavigationBuilder = ownedNavigationBuilder.OwnsMany(ownership.DeclaringEntityType.Name, navigation.Name);
-                }
-            }
-            
-        }
+        public ConverterVisitor(IConventionPropertyBuilder property) => _property = property;
 
-        return ownedNavigationBuilder;
+        public IConventionPropertyBuilder Visit<
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>()
+            where TEnum : SmartEnum<TEnum, TValue>
+            where TValue : IEquatable<TValue>, IComparable<TValue> =>
+            _property.HasConverter(typeof(SmartEnumConverter<TEnum, TValue>), fromDataAnnotation: true);
+
+        public IConventionPropertyBuilder VisitFlag<
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>()
+            where TEnum : SmartFlagEnum<TEnum, TValue>
+            where TValue : IEquatable<TValue>, IComparable<TValue> =>
+            throw new NotSupportedException();
     }
 }

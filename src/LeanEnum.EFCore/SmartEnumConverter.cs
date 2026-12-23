@@ -1,64 +1,29 @@
-﻿using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using LeanEnum.EFCore;
 using System;
-using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace LeanEnum.EFCore
 {
     /// <summary>
-    /// 
+    /// Stores the value of a smart enum in the database.
     /// </summary>
-    /// <typeparam name="TEnum"></typeparam>
-    /// <typeparam name="TValue"></typeparam>
-    public class SmartEnumConverter<TEnum, TValue> : ValueConverter<TEnum, TValue>
+    /// <typeparam name="TEnum">The smart enum type.</typeparam>
+    /// <typeparam name="TValue">The type of the smart enum value.</typeparam>
+    public class SmartEnumConverter<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : ValueConverter<TEnum, TValue>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IEquatable<TValue>, IComparable<TValue>
     {
-        private static bool CanConvert(Type objectType)
-        {
-            return TypeUtil.IsDerived(objectType, typeof(SmartEnum<,>));
-        }
-
-        private static MethodInfo GetBaseFromValueMethod(Type objectType, Type valueType)
-        {
-            Type currentType = objectType.BaseType;
-
-            if (currentType == null)
-            {
-                return null;
-            }
-
-            while (currentType != typeof(object))
-            {
-                if (currentType.IsGenericType && currentType.GetGenericTypeDefinition() == typeof(SmartEnum<,>))
-                    return currentType.GetMethod("FromValue", new Type[] { valueType });
-
-                currentType = currentType.BaseType;
-            }
-
-            return null;
-        }
-
         /// <summary>
-        /// 
+        /// Gets the smart enum member with the specified value.
         /// </summary>
-        /// <param name="value"></param>
-        /// <returns></returns>
-        /// <exception cref="NotImplementedException"></exception>
-        public static TEnum GetFromValue(TValue value)
-        {
-            if (!CanConvert(typeof(TEnum)))
-            {
-                throw new NotImplementedException();
-            }
-
-            var method = GetBaseFromValueMethod(typeof(TEnum), typeof(TValue));
-
-            return method.Invoke(null, new[] { (object)value }) as TEnum;
-        }
+        /// <param name="value">The value from the database.</param>
+        /// <returns>The member with the value <paramref name="value"/>.</returns>
+        /// <exception cref="SmartEnumNotFoundException">No member has the value <paramref name="value"/>.</exception>
+        public static TEnum GetFromValue(TValue value) => SmartEnum<TEnum, TValue>.FromValue(value);
 
         /// <summary>
-        /// 
+        /// Initializes a new instance of the <see cref="SmartEnumConverter{TEnum, TValue}"/> class.
         /// </summary>
         public SmartEnumConverter() : base(item => item.Value, key => GetFromValue(key), null)
         {
