@@ -318,7 +318,7 @@ public static string[] NamesOf<
     SmartEnum<TEnum>.List.Select(x => x.Name).ToArray();
 ```
 
-A `System.Type` parameter that you pass to `SmartEnumType.TryGet`, `TryGetValues` or `SmartEnumNameAttribute` needs `[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructorsWithInherited)]`. A `typeof(...)` argument needs nothing. The other packages get the type from a framework, so an app that uses them and publishes with trimming gets a warning.
+A `System.Type` parameter that you pass to `SmartEnumType.TryGet`, `TryGetValues` or `SmartEnumNameAttribute` needs `[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructorsWithInherited)]`. .NET 10 added this value. On .NET 8 and .NET 9, where the name does not compile, write `[DynamicallyAccessedMembers((DynamicallyAccessedMemberTypes)0x4004)]`. A `typeof(...)` argument needs nothing. The other packages get the type from a framework, so an app that uses them and publishes with trimming gets a warning.
 
 For Native AOT, target .NET 10 or later. The compilers of earlier versions do not keep each static constructor, and they give no warning:
 
