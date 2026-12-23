@@ -204,18 +204,20 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
         do
         {
             count = methods.Count;
-            methods.UnionWith(uses.Where(use => isMatch(use) || methods.Contains(use.Method)).Select(use => use.Container).ToList());
+            methods.UnionWith(uses.Where(IsMatchOrCaller).Select(use => use.Container).ToList());
         }
         while (methods.Count > count);
 
-        return uses.Where(use => isMatch(use) || methods.Contains(use.Method)).ToList();
+        return uses.Where(IsMatchOrCaller).ToList();
+
+        bool IsMatchOrCaller(Use use) => isMatch(use) || use.Methods.Any(methods.Contains);
     }
 
     private static void ReportFactories(
         SymbolAnalysisContext context, INamedTypeSymbol smartEnum, IReadOnlyCollection<Use> uses, SmartEnumTypes types)
     {
         var usedElsewhere = new HashSet<ISymbol>(
-            uses.Where(use => !CanCreate(use.Operation, use.Container, smartEnum, types)).Select(use => use.Method),
+            uses.Where(use => !CanCreate(use.Operation, use.Container, smartEnum, types)).SelectMany(use => use.Methods),
             SymbolEqualityComparer.Default);
 
         foreach (var use in uses)
@@ -280,11 +282,11 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
     /// <summary>A call, a property access or an object creation in the code of a smart enum.</summary>
     private sealed class Use
     {
-        private Use(IOperation operation, ISymbol container, IMethodSymbol method)
+        private Use(IOperation operation, ISymbol container, IEnumerable<IMethodSymbol> methods)
         {
             Operation = operation;
             Container = container;
-            Method = method;
+            Methods = methods.Select(method => method.OriginalDefinition).ToImmutableArray();
             IsDeferred = FindFunction(operation) is not null;
         }
 
@@ -293,8 +295,8 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
         /// <summary>Gets the method, field or property that contains the operation.</summary>
         public ISymbol Container { get; }
 
-        /// <summary>Gets the method that the operation calls.</summary>
-        public IMethodSymbol Method { get; }
+        /// <summary>Gets the methods that the operation calls, at least one.</summary>
+        public ImmutableArray<IMethodSymbol> Methods { get; }
 
         /// <summary>Gets whether a lambda or a local function contains the operation, so that it can run later.</summary>
         public bool IsDeferred { get; }
@@ -303,27 +305,18 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
 
         public bool IsCreation { get; private set; }
 
-        public string DisplayName => Method.MethodKind == MethodKind.Constructor
-            ? "new " + Method.ContainingType.Name
-            : (Method.AssociatedSymbol ?? Method).Name;
+        public string DisplayName => Methods[0].MethodKind == MethodKind.Constructor
+            ? "new " + Methods[0].ContainingType.Name
+            : (Methods[0].AssociatedSymbol ?? Methods[0]).Name;
 
         public static Use? Find(IOperation operation, ISymbol container, INamedTypeSymbol smartEnum, SmartEnumTypes types)
         {
-            var method = operation switch
-            {
-                IObjectCreationOperation creation => creation.Constructor,
-                IInvocationOperation invocation => invocation.TargetMethod,
-                IMethodReferenceOperation reference => reference.Method,
-                IConversionOperation conversion => conversion.OperatorMethod,
-                IPropertyReferenceOperation { Parent: ISimpleAssignmentOperation assignment } reference
-                    when assignment.Target == operation => reference.Property.SetMethod,
-                IPropertyReferenceOperation reference => reference.Property.GetMethod,
-                _ => null,
-            };
-            if (method is null)
+            var methods = FindMethods(operation).ToImmutableArray();
+            if (methods.IsEmpty || IsInNameof(operation))
                 return null;
 
-            return new Use(operation, container, method.OriginalDefinition)
+            var method = methods[0];
+            return new Use(operation, container, methods)
             {
                 IsCreation = operation is IObjectCreationOperation && IsSame(types.FindEnum(operation.Type), smartEnum),
                 IsLookup = method.IsStatic &&
@@ -333,6 +326,35 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
                         ? method.Name == WellKnownMemberNames.ExplicitConversionName
                         : LookupNames.Contains((method.AssociatedSymbol ?? method).Name)),
             };
+        }
+
+        private static IEnumerable<IMethodSymbol> FindMethods(IOperation operation)
+        {
+            IMethodSymbol?[] methods = operation switch
+            {
+                IObjectCreationOperation creation => new[] { creation.Constructor },
+                IInvocationOperation invocation => new[] { invocation.TargetMethod },
+                IMethodReferenceOperation reference => new[] { reference.Method },
+                IConversionOperation conversion => new[] { conversion.OperatorMethod },
+                IPropertyReferenceOperation { Property: var property } => operation.Parent switch
+                {
+                    ISimpleAssignmentOperation assignment when assignment.Target == operation => new[] { property.SetMethod },
+                    IAssignmentOperation assignment when assignment.Target == operation => new[] { property.GetMethod, property.SetMethod },
+                    IIncrementOrDecrementOperation => new[] { property.GetMethod, property.SetMethod },
+                    _ => new[] { property.GetMethod },
+                },
+                _ => Array.Empty<IMethodSymbol>(),
+            };
+            return methods.OfType<IMethodSymbol>();
+        }
+
+        private static bool IsInNameof(IOperation operation)
+        {
+            var parent = operation.Parent;
+            while (parent is not (null or INameOfOperation))
+                parent = parent.Parent;
+
+            return parent is not null;
         }
     }
 

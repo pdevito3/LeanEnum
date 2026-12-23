@@ -216,6 +216,9 @@ public class SmartEnumMemberAnalyzerTests
     [InlineData("""private static Color Default = {|LE002:new Helper().Pick()|};""")]
     [InlineData("""private static Color Default = {|LE002:CreateNonMember(() => new Color("Red", 1))|};""")]
     [InlineData("""private static int Default = {|LE002:List|}.Count;""")]
+    [InlineData("""private static int Default = {|LE002:Ticks|}++;""")]
+    [InlineData("""private static int Default = {|LE002:Ticks|} += 1;""")]
+    [InlineData("""private static int? Default = {|LE002:Rank|} ??= 1;""")]
     public Task ReportsIndirectLookupBeforeLastMember(string member) => Verify($$"""
         public sealed class Color : SmartEnum<Color>
         {
@@ -225,10 +228,28 @@ public class SmartEnumMemberAnalyzerTests
             private Color(string name, int value) : base(name, value) { }
             private static Color Favorite => PickNext();
             private static Color Create(string name, int value) => new(name, value);
+            private static int Ticks { get => 1; set => _ = List; }
+            private static int? Rank { get => 1; set => _ = List; }
             private static Color Pick() => FromName("Red");
             private static Color PickNext() => DateTime.Now.Year > 1 ? Pick() : PickNext();
             private int Next() => List.Count;
             private sealed class Helper { public Color Pick() => Color.Pick(); }
+        }
+        """);
+
+    [Fact]
+    public Task IgnoresNameof() => Verify("""
+        public sealed class Color : SmartEnum<Color>
+        {
+            private static readonly string Key = nameof(List) + nameof(First.Name) + nameof(FromName);
+            public static readonly Color Red = Create("Red", 1);
+            private static Color First => FromValue(1);
+            private Color(string name, int value) : base(name, value) { }
+            private static Color Create(string name, int value)
+            {
+                if (value < 0) throw new ArgumentException(nameof(Create));
+                return new(name, value);
+            }
         }
         """);
 

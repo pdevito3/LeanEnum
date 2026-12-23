@@ -92,9 +92,15 @@ A factory method must be private and static. Only the initializers of public sta
 
 ### What the rules do not find
 
-- `LE002` follows calls to the methods, properties, constructors and conversions of the enum and its nested types. It does not follow a delegate, a local function, another operator, an instance field initializer, the override of a virtual method, or code in other types, such as a base class of the enum.
+- `LE002` follows calls to the methods, properties, constructors and conversions of the enum and its nested types. It does not follow:
+  - a delegate, a local function, another operator, an instance field initializer or the override of a virtual method
+  - the call of a base constructor that the code does not write, for example in `class Circle : Shape { }`
+  - the static fields and the static constructor of a nested type
+  - code in other types, such as a base class of the enum
 - `LE002` does not find two enums whose static constructors use each other. Such enums can have an incomplete `List`.
+- Neither rule sees `new T()` in a generic factory method. `LE002` does not know that it creates a member, and `LE003` accepts it in any place.
 - `LE003` accepts each `new` of the enum in the initializer of a public static field. If the initializer creates two instances, both are members.
+- `LE003` does not check who calls a private factory method from a nested type that is a smart enum itself, or from a type in that nested enum.
 - `LE003` does not find instances that reflection or a serializer creates.
 
 ## Replace the attributes with overrides
