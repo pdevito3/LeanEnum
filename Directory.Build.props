@@ -16,6 +16,12 @@
 		<!-- Keeps local directory names out of the published assemblies. -->
 		<PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
 	</PropertyGroup>
+	<!-- -p:Upstream=true builds the AOT sample and the comparison benchmark against Ardalis.SmartEnum, next to the normal output. -->
+	<PropertyGroup Condition="'$(Upstream)' == 'true'">
+		<BaseIntermediateOutputPath>obj\upstream\</BaseIntermediateOutputPath>
+		<BaseOutputPath>bin\upstream\</BaseOutputPath>
+		<DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+	</PropertyGroup>
 	<ItemGroup>
 		<None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" Visible="false" PackagePath="\" />
 	</ItemGroup>

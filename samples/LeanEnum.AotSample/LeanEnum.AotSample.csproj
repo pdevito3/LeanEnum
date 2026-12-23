@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+		Checks the library under Native AOT.
+		-p:Upstream=true compiles the same source against Ardalis.SmartEnum, which shows the lists that upstream loses.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<TargetFrameworks></TargetFrameworks>
+		<IsPackable>false</IsPackable>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<PublishAot>true</PublishAot>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<TrimmerSingleWarn>false</TrimmerSingleWarn>
+	</PropertyGroup>
+	<PropertyGroup Condition="'$(Upstream)' != 'true'">
+		<ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+		<IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The enums in this sample have members that only the library reads, so the unused-member rules do not apply. -->
+		<GlobalPackageReference Remove="SonarAnalyzer.CSharp" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(Upstream)' == 'true'">
+		<PackageReference Include="Ardalis.SmartEnum" />
+		<PackageReference Include="Ardalis.SmartEnum.SystemTextJson" />
+		<Using Include="Ardalis.SmartEnum" />
+		<Using Include="Ardalis.SmartEnum.SystemTextJson" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(Upstream)' != 'true'">
+		<ProjectReference Include="..\..\src\LeanEnum\LeanEnum.csproj" />
+		<ProjectReference Include="..\..\src\LeanEnum.SystemTextJson\LeanEnum.SystemTextJson.csproj" />
+		<Using Include="LeanEnum" />
+		<Using Include="LeanEnum.SystemTextJson" />
+	</ItemGroup>
+</Project>
