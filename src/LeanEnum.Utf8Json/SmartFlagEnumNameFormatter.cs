@@ -5,6 +5,7 @@ namespace LeanEnum.Utf8Json
     using global::Utf8Json;
     using global::Utf8Json.Internal;
     using System;
+    using System.Diagnostics.CodeAnalysis;
     using LeanEnum;
 
     /// <summary>
@@ -12,9 +13,10 @@ namespace LeanEnum.Utf8Json
     /// </summary>
     /// <typeparam name="TEnum"></typeparam>
     /// <typeparam name="TValue"></typeparam>
-    public class SmartFlagEnumNameFormatter<TEnum, TValue> : IJsonFormatter<TEnum>
+    public class SmartFlagEnumNameFormatter<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : IJsonFormatter<TEnum>
         where TEnum : SmartFlagEnum<TEnum, TValue>
-        where TValue : struct, IEquatable<TValue>, IComparable<TValue>
+        where TValue : IEquatable<TValue>, IComparable<TValue>
     {
         /// <summary>
         /// 

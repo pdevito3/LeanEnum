@@ -1,6 +1,5 @@
 namespace LeanEnum.Utf8Json
 {
-    using System;
     using global::Utf8Json;
     using global::Utf8Json.Formatters;
 
@@ -36,10 +35,9 @@ namespace LeanEnum.Utf8Json
 #pragma warning disable S3963 // "static" fields should be initialized inline
             static FormatterCache()
             {
-                if (typeof(T).IsSmartFlagEnum(out var genericArguments))
+                if (typeof(T).IsSmartFlagEnum() && SmartEnumType.TryGet(typeof(T), out var type))
                 {
-                    var formatterType = typeof(SmartFlagEnumValueFormatter<,>).MakeGenericType(genericArguments);
-                    Formatter = (IJsonFormatter<T>)Activator.CreateInstance(formatterType);
+                    Formatter = (IJsonFormatter<T>)type.Accept(ValueFormatters.Instance);
                 }
             }
 #pragma warning restore S3963 // "static" fields should be initialized inline
