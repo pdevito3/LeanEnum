@@ -4,13 +4,15 @@ namespace LeanEnum.JsonNet
 {
     using Newtonsoft.Json;
     using System;
+    using System.Diagnostics.CodeAnalysis;
 
     /// <summary>
     /// 
     /// </summary>
     /// <typeparam name="TEnum"></typeparam>
     /// <typeparam name="TValue"></typeparam>
-    public class SmartEnumNameConverter<TEnum, TValue> : JsonConverter<TEnum>
+    public class SmartEnumNameConverter<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : JsonConverter<TEnum>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IEquatable<TValue>, IComparable<TValue>
     {

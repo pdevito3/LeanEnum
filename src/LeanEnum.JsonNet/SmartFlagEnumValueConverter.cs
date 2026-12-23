@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Newtonsoft.Json;
 
 namespace LeanEnum.JsonNet;
@@ -8,7 +9,8 @@ namespace LeanEnum.JsonNet;
 /// </summary>
 /// <typeparam name="TEnum"></typeparam>
 /// <typeparam name="TValue"></typeparam>
-public class SmartFlagEnumValueConverter<TEnum, TValue> : JsonConverter<TEnum>
+public class SmartFlagEnumValueConverter<
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> : JsonConverter<TEnum>
 where TEnum : SmartFlagEnum<TEnum, TValue>
 where TValue: struct, IEquatable<TValue>, IComparable<TValue>
 {
