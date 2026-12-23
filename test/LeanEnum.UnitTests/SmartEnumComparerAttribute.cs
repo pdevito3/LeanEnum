@@ -2,6 +2,7 @@ namespace LeanEnum.UnitTests
 {
     using FluentAssertions;
     using System;
+    using System.Collections.Generic;
     using Xunit;
 
     public class SmartEnumComparerAttribute
@@ -14,19 +15,21 @@ namespace LeanEnum.UnitTests
             public static VanillaStringEnum Two = new VanillaStringEnum("Two", "two");
         }
 
-        [SmartEnumStringComparer(StringComparison.InvariantCultureIgnoreCase)]
         public class CaseInsensitiveEnum : SmartEnum<CaseInsensitiveEnum, string>
         {
             protected CaseInsensitiveEnum(string name, string value) : base(name, value) { }
+
+            protected override IEqualityComparer<string> ValueComparer => StringComparer.InvariantCultureIgnoreCase;
 
             public static CaseInsensitiveEnum One = new CaseInsensitiveEnum("One", "one");
             public static CaseInsensitiveEnum Two = new CaseInsensitiveEnum("Two", "two");
         }
 
-        [SmartEnumStringComparer(StringComparison.InvariantCulture)]
         public class CaseSensitiveEnum : SmartEnum<CaseSensitiveEnum, string>
         {
             protected CaseSensitiveEnum(string name, string value) : base(name, value) { }
+
+            protected override IEqualityComparer<string> ValueComparer => StringComparer.InvariantCulture;
 
             public static CaseSensitiveEnum One = new CaseSensitiveEnum("One", "one");
             public static CaseSensitiveEnum Two = new CaseSensitiveEnum("Two", "two");

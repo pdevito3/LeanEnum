@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace LeanEnum
 {
@@ -57,7 +57,8 @@ namespace LeanEnum
         /// <param name="names"></param>
         /// <param name="outputEnums"></param>
         /// <returns></returns>
-        public static bool TryGetFlagEnumValuesByName<TEnum, TValue>(this Dictionary<string, TEnum> dictionary, string names, out IEnumerable<TEnum> outputEnums)
+        public static bool TryGetFlagEnumValuesByName<
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>(this Dictionary<string, TEnum> dictionary, string names, out IEnumerable<TEnum> outputEnums)
             where TEnum : SmartFlagEnum<TEnum, TValue>
             where TValue : IEquatable<TValue>, IComparable<TValue>
         {
@@ -75,13 +76,13 @@ namespace LeanEnum
                 }
             }
 
-            if (!outputList.Any())
+            if (outputList.Count == 0)
             {
                 outputEnums = null;
                 return false;
             }
 
-            outputEnums = outputList.ToList();
+            outputEnums = outputList;
             return true;
         }
     }

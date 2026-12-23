@@ -2,7 +2,6 @@ namespace LeanEnum
 {
     using System;
     using System.Collections.Generic;
-    using System.Reflection;
 
     /// <summary>
     /// 
@@ -56,15 +55,10 @@ namespace LeanEnum
         /// <returns></returns>
         public static bool TryGetValues(this Type type, out IEnumerable<object> enums)
         {
-            while (type != null)
+            if (SmartEnumType.TryGet(type, out var smartEnumType))
             {
-                if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(SmartEnum<,>) || type.IsGenericType && type.GetGenericTypeDefinition() == typeof(SmartFlagEnum<,>))
-                {
-                    var listPropertyInfo = type.GetProperty("List", BindingFlags.Public | BindingFlags.Static);
-                    enums = (IEnumerable<object>)listPropertyInfo.GetValue(type, null);
-                    return true;
-                }
-                type = type.BaseType;
+                enums = smartEnumType.Members;
+                return true;
             }
 
             enums = null;

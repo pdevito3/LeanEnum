@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Text;
 using LeanEnum.Core;
 
 namespace LeanEnum
@@ -14,7 +12,8 @@ namespace LeanEnum
     /// </summary>
     /// <typeparam name="TEnum">The type that is inheriting from this class</typeparam>.
     /// <remarks></remarks>
-    public abstract class SmartFlagEnum<TEnum> :
+    public abstract class SmartFlagEnum<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum> :
         SmartFlagEnum<TEnum, int>
         where TEnum : SmartFlagEnum<TEnum, int>
     {
@@ -35,44 +34,24 @@ namespace LeanEnum
     /// <typeparam name="TEnum">The type that is inheriting from this class.</typeparam>
     /// <typeparam name="TValue">The type of the inner value.</typeparam>
     /// <remarks></remarks>
-    public abstract class SmartFlagEnum<TEnum, TValue> :
-        SmartFlagEngine<TEnum, TValue>,
+    public abstract class SmartFlagEnum<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> :
         ISmartEnum,
         IEquatable<SmartFlagEnum<TEnum, TValue>>,
         IComparable<SmartFlagEnum<TEnum, TValue>>
         where TEnum : SmartFlagEnum<TEnum, TValue>
         where TValue : IEquatable<TValue>, IComparable<TValue>
     {
-        static readonly Lazy<Dictionary<string, TEnum>> _fromName =
-            new Lazy<Dictionary<string, TEnum>>(() => GetAllOptions().ToDictionary(item => item.Name));
-
-        static readonly Lazy<Dictionary<string, TEnum>> _fromNameIgnoreCase =
-            new Lazy<Dictionary<string, TEnum>>(() => GetAllOptions().ToDictionary(item => item.Name, StringComparer.OrdinalIgnoreCase));
-
-        private static IEnumerable<TEnum> GetAllOptions()
-        {
-            Type baseType = typeof(TEnum);
-            IEnumerable<Type> enumTypes = Assembly.GetAssembly(baseType).GetTypes().Where(t => baseType.IsAssignableFrom(t));
-
-            List<TEnum> options = new List<TEnum>();
-            foreach (Type enumType in enumTypes)
-            {
-                List<TEnum> typeEnumOptions = enumType.GetFieldsOfType<TEnum>();
-                options.AddRange(typeEnumOptions);
-            }
-
-            return options.OrderBy(t => t.Value);
-        }
+        private static readonly SmartFlagEnumTable<TEnum, TValue> Table = new SmartFlagEnumTable<TEnum, TValue>();
 
         /// <summary>
         /// Gets a collection containing all the instances of <see cref="SmartFlagEnum{TEnum, TValue}"/>.
         /// </summary>
         /// <value>A <see cref="IReadOnlyCollection{TEnum}"/> containing all the instances of <see cref="SmartFlagEnum{TEnum, TValue}"/>.</value>
-        /// <remarks>Retrieves all the instances of <see cref="SmartFlagEnum{TEnum, TValue}"/> referenced by public static read-only fields in the current class or its bases.</remarks>
-        public static IReadOnlyCollection<TEnum> List =>
-            _fromName.Value.Values
-                .ToList()
-                .AsReadOnly();
+        /// <remarks>
+        /// Contains the instances that the static constructor of <typeparamref name="TEnum"/> creates, in the order of their values.
+        /// </remarks>
+        public static IReadOnlyCollection<TEnum> List => Table.List;
 
         private readonly string _name;
         private readonly TValue _value;
@@ -92,6 +71,24 @@ namespace LeanEnum
             _value;
 
         /// <summary>
+        /// Gets whether the <c>FromValue</c> methods accept values below -1. The default is <c>false</c>.
+        /// </summary>
+        /// <remarks>
+        /// The library reads this property from one item, so return the same result for all items.
+        /// </remarks>
+        protected internal virtual bool AllowNegativeInputValues =>
+            false;
+
+        /// <summary>
+        /// Gets whether the values can be something other than consecutive powers of two. The default is <c>false</c>.
+        /// </summary>
+        /// <remarks>
+        /// The library reads this property from one item, so return the same result for all items.
+        /// </remarks>
+        protected internal virtual bool AllowUnsafeFlagEnumValues =>
+            false;
+
+        /// <summary>
         ///
         /// </summary>
         /// <param name="name"></param>
@@ -105,6 +102,7 @@ namespace LeanEnum
 
             _name = name;
             _value = value;
+            Table.Record(this);
         }
 
         /// <summary>
@@ -123,19 +121,10 @@ namespace LeanEnum
             if (String.IsNullOrEmpty(names))
                 ThrowHelper.ThrowArgumentNullOrEmptyException(nameof(names));
 
-            if (ignoreCase)
-                return FromName(_fromNameIgnoreCase.Value);
-            else
-                return FromName(_fromName.Value);
+            if (!(ignoreCase ? Table.ByNameIgnoreCase : Table.ByName).TryGetFlagEnumValuesByName<TEnum, TValue>(names, out var result))
+                ThrowHelper.ThrowNameNotFoundException<TEnum, TValue>(names);
 
-            IEnumerable<TEnum> FromName(Dictionary<string, TEnum> dictionary)
-            {
-                if (!dictionary.TryGetFlagEnumValuesByName<TEnum, TValue>(names, out var result))
-                {
-                    ThrowHelper.ThrowNameNotFoundException<TEnum, TValue>(names);
-                }
-                return result;
-            }
+            return result;
         }
 
         /// <summary>
@@ -170,10 +159,7 @@ namespace LeanEnum
             if (String.IsNullOrEmpty(names))
                 ThrowHelper.ThrowArgumentNullOrEmptyException(nameof(names));
 
-            if (ignoreCase)
-                return _fromNameIgnoreCase.Value.TryGetFlagEnumValuesByName<TEnum, TValue>(names, out result);
-            else
-                return _fromName.Value.TryGetFlagEnumValuesByName<TEnum, TValue>(names, out result);
+            return (ignoreCase ? Table.ByNameIgnoreCase : Table.ByName).TryGetFlagEnumValuesByName<TEnum, TValue>(names, out result);
         }
 
         /// <summary>
@@ -190,12 +176,14 @@ namespace LeanEnum
             if (value is null)
                 ThrowHelper.ThrowArgumentNullException(nameof(value));
 
-            if (GetFlagEnumValues(value, GetAllOptions()) is null)
-            {
-                ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
-            }
+            if (!FlagValue.TryParse(value, out var number))
+                ThrowHelper.ThrowInvalidValueCastException<TEnum, TValue>(value);
 
-            return GetFlagEnumValues(value, GetAllOptions());
+            var result = Table.Find(value, number);
+            if (result is null)
+                ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
+
+            return result;
         }
 
         /// <summary>
@@ -206,17 +194,15 @@ namespace LeanEnum
         /// <returns></returns>
         public static TEnum DeserializeValue(TValue value)
         {
-            // we should not be calling get options for each deserialization. Perhaps move it to a lazy field _enumOptions.
-            var enumList = GetAllOptions();
-
-            var returnValue = enumList.FirstOrDefault(x => x.Value.Equals(value));
-
-            if (returnValue == null)
+            var members = Table.SortedMembers;
+            for (var i = 0; i < members.Length; i++)
             {
-                ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
+                if (members[i].Value.Equals(value))
+                    return members[i];
             }
 
-            return returnValue;
+            ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
+            return null;
         }
 
         /// <summary>
@@ -250,19 +236,10 @@ namespace LeanEnum
         /// <seealso cref="SmartFlagEnum{TEnum, TValue}.FromValue(TValue)"/>
         public static bool TryFromValue(TValue value, out IEnumerable<TEnum> result)
         {
-            if (value is null || !int.TryParse(value.ToString(), out _))
-            {
-                result = default;
-                return false;
-            }
-
-
-            result = GetFlagEnumValues(value, GetAllOptions());
-            if (result is null)
-            {
-                return false;
-            }
-            return true;
+            result = value is not null && FlagValue.TryParse(value, out var number)
+                ? Table.Find(value, number)
+                : null;
+            return result is not null;
         }
 
         /// <summary>
@@ -272,12 +249,10 @@ namespace LeanEnum
         /// <returns>A comma delineated series of enum names as a <see cref="string"/></returns>
         public static string FromValueToString(TValue value)
         {
-            if (!TryFromValue(value, out _))
-            {
+            if (!TryFromValueToString(value, out var result))
                 ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
-            }
 
-            return FormatEnumListString(GetFlagEnumValues(value, GetAllOptions()));
+            return result;
         }
 
         /// <summary>
@@ -290,32 +265,8 @@ namespace LeanEnum
         /// <returns>A comma delineated series of enum names as a <see cref="string"/></returns>
         public static bool TryFromValueToString(TValue value, out string result)
         {
-            if (!TryFromValue(value, out var enumResult))
-            {
-                result = default;
-                return false;
-            }
-
-            result = FormatEnumListString(GetFlagEnumValues(value, enumResult));
-            return true;
-        }
-
-        [SuppressMessage("Minor Code Smell", "S6608:Prefer indexing instead of \"Enumerable\" methods on types implementing \"IList\"", Justification = "<Pending>")]
-        private static string FormatEnumListString(IEnumerable<TEnum> enumInputList)
-        {
-            var enumList = enumInputList.ToList();
-            var sb = new StringBuilder();
-
-            foreach (var smartFlagEnum in enumList.Select(x => x.Name))
-            {
-                sb.Append(smartFlagEnum);
-                if (enumList.Last().Name != smartFlagEnum && enumList.Count > 1)
-                {
-                    sb.Append(", ");
-                }
-            }
-
-            return sb.ToString();
+            result = TryFromValue(value, out var items) ? string.Join(", ", items.Select(item => item.Name)) : null;
+            return result is not null;
         }
 
         /// <summary>
@@ -376,7 +327,7 @@ namespace LeanEnum
         /// <param name="smartEnums">A collection of <see cref="SmartFlagEnum{TEnum, TValue}"/> values to compare to this instance.</param>
         /// <returns>A executor object to execute a supplied action.</returns>
         public SmartEnumThen<TEnum, TValue> When(params SmartFlagEnum<TEnum, TValue>[] smartEnums) =>
-            new SmartEnumThen<TEnum, TValue>(smartEnums.Contains(this), false, this);
+            new SmartEnumThen<TEnum, TValue>(Array.IndexOf(smartEnums, this) >= 0, false, this);
 
         /// <summary>
         /// When this instance is one of the specified <see cref="SmartFlagEnum{TEnum, TValue}"/> parameters.

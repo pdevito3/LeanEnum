@@ -1,14 +1,10 @@
-using System.Runtime.InteropServices.ComTypes;
-
 namespace LeanEnum
 {
     using System;
     using System.Collections.Generic;
     using System.Diagnostics.CodeAnalysis;
     using System.Linq;
-    using System.Reflection;
     using System.Runtime.CompilerServices;
-    using System.Threading;
 
     using LeanEnum.Core;
 
@@ -17,7 +13,8 @@ namespace LeanEnum
     /// </summary>
     /// <typeparam name="TEnum">The type that is inheriting from this class.</typeparam>
     /// <remarks></remarks>
-    public abstract class SmartEnum<TEnum> :
+    public abstract class SmartEnum<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum> :
         SmartEnum<TEnum, int>
         where TEnum : SmartEnum<TEnum, int>
     {
@@ -38,58 +35,24 @@ namespace LeanEnum
     /// <typeparam name="TEnum">The type that is inheriting from this class.</typeparam>
     /// <typeparam name="TValue">The type of the inner value.</typeparam>
     /// <remarks></remarks>
-    public abstract class SmartEnum<TEnum, TValue> :
+    public abstract class SmartEnum<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue> :
         ISmartEnum,
         IEquatable<SmartEnum<TEnum, TValue>>,
         IComparable<SmartEnum<TEnum, TValue>>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : IEquatable<TValue>, IComparable<TValue>
     {
-        static readonly Lazy<List<TEnum>> _enumOptions =
-            new Lazy<List<TEnum>>(GetAllOptions, LazyThreadSafetyMode.ExecutionAndPublication);
-
-        static readonly Lazy<Dictionary<string, TEnum>> _fromName =
-            new Lazy<Dictionary<string, TEnum>>(() => _enumOptions.Value.ToDictionary(item => item.Name));
-
-        static readonly Lazy<Dictionary<string, TEnum>> _fromNameIgnoreCase =
-            new Lazy<Dictionary<string, TEnum>>(() => _enumOptions.Value.ToDictionary(item => item.Name, StringComparer.OrdinalIgnoreCase));
-
-        static readonly Lazy<Dictionary<TValue, TEnum>> _fromValue =
-            new Lazy<Dictionary<TValue, TEnum>>(() =>
-            {
-                // multiple enums with same value are allowed but store only one per value
-                var dictionary = new Dictionary<TValue, TEnum>(GetValueComparer());
-                foreach (var item in _enumOptions.Value)
-                {
-                    if (item._value is not null && !dictionary.ContainsKey(item._value))
-                        dictionary.Add(item._value, item);
-                }
-                return dictionary;
-            });
-
-        private static List<TEnum> GetAllOptions()
-        {
-            Type baseType = typeof(TEnum);
-            return Assembly.GetAssembly(baseType)
-                .GetTypes()
-                .Where(t => baseType.IsAssignableFrom(t))
-                .SelectMany(t => t.GetFieldsOfType<TEnum>())
-                .OrderBy(t => t.Name)
-                .ToList();
-        }
-
-        private static IEqualityComparer<TValue> GetValueComparer()
-        {
-            var comparer = typeof(TEnum).GetCustomAttribute<SmartEnumComparerAttribute<TValue>>();
-            return comparer?.Comparer;
-        }
+        private static readonly SmartEnumTable<TEnum, TValue> Table = new SmartEnumTable<TEnum, TValue>();
 
         /// <summary>
         /// Gets a collection containing all the instances of <see cref="SmartEnum{TEnum, TValue}"/>.
         /// </summary>
         /// <value>A <see cref="IReadOnlyCollection{TEnum}"/> containing all the instances of <see cref="SmartEnum{TEnum, TValue}"/>.</value>
-        /// <remarks>Retrieves all the instances of <see cref="SmartEnum{TEnum, TValue}"/> referenced by public static read-only fields in the current class or its bases.</remarks>
-        public static IReadOnlyCollection<TEnum> List => _enumOptions.Value;
+        /// <remarks>
+        /// Contains the instances that the static constructor of <typeparamref name="TEnum"/> creates, in the order of their names.
+        /// </remarks>
+        public static IReadOnlyCollection<TEnum> List => Table.List;
 
         private readonly string _name;
         private readonly TValue _value;
@@ -106,6 +69,7 @@ namespace LeanEnum
 
             _name = name;
             _value = value;
+            Table.Record(this);
         }
 
         /// <summary>
@@ -122,6 +86,15 @@ namespace LeanEnum
         public TValue Value =>
             _value;
 
+        /// <summary>
+        /// Gets the comparer that <c>FromValue</c> and <c>TryFromValue</c> use to find an item by its value.
+        /// </summary>
+        /// <remarks>
+        /// Override this property to change the comparer, for example to <see cref="StringComparer.OrdinalIgnoreCase"/>.
+        /// The library reads it from one item, so return the same comparer for all items.
+        /// </remarks>
+        protected internal virtual IEqualityComparer<TValue> ValueComparer =>
+            EqualityComparer<TValue>.Default;
 
         /// <summary>
         /// Gets the item associated with the specified name.
@@ -141,19 +114,10 @@ namespace LeanEnum
             if (String.IsNullOrEmpty(name))
                 ThrowHelper.ThrowArgumentNullOrEmptyException(nameof(name));
 
-            if (ignoreCase)
-                return FromName(_fromNameIgnoreCase.Value);
-            else
-                return FromName(_fromName.Value);
+            if (!(ignoreCase ? Table.ByNameIgnoreCase : Table.ByName).TryGetValue(name, out var result))
+                ThrowHelper.ThrowNameNotFoundException<TEnum, TValue>(name);
 
-            TEnum FromName(Dictionary<string, TEnum> dictionary)
-            {
-                if (!dictionary.TryGetValue(name, out var result))
-                {
-                    ThrowHelper.ThrowNameNotFoundException<TEnum, TValue>(name);
-                }
-                return result;
-            }
+            return result;
         }
 
         /// <summary>
@@ -195,10 +159,7 @@ namespace LeanEnum
                 return false;
             }
 
-            if (ignoreCase)
-                return _fromNameIgnoreCase.Value.TryGetValue(name, out result);
-            else
-                return _fromName.Value.TryGetValue(name, out result);
+            return (ignoreCase ? Table.ByNameIgnoreCase : Table.ByName).TryGetValue(name, out result);
         }
 
         /// <summary>
@@ -212,21 +173,20 @@ namespace LeanEnum
         /// <exception cref="SmartEnumNotFoundException"><paramref name="value"/> does not exist.</exception>
         /// <seealso cref="SmartEnum{TEnum, TValue}.FromValue(TValue, TEnum)"/>
         /// <seealso cref="SmartEnum{TEnum, TValue}.TryFromValue(TValue, out TEnum)"/>
-        [SuppressMessage("Minor Code Smell", "S6602:\"Find\" method should be used instead of the \"FirstOrDefault\" extension", Justification = "<Pending>")]
         public static TEnum FromValue(TValue value)
         {
             TEnum result;
 
             if (value is not null)
             {
-                if (!_fromValue.Value.TryGetValue(value, out result))
+                if (!Table.ByValue.TryGetValue(value, out result))
                 {
                     ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
                 }
             }
             else
             {
-                result = _enumOptions.Value.FirstOrDefault(x => x.Value is null);
+                result = Array.Find(Table.SortedMembers, x => x.Value is null);
                 if (result == null)
                 {
                     ThrowHelper.ThrowValueNotFoundException<TEnum, TValue>(value);
@@ -251,7 +211,7 @@ namespace LeanEnum
             if (value is null)
                 ThrowHelper.ThrowArgumentNullException(nameof(value));
 
-            if (!_fromValue.Value.TryGetValue(value, out var result))
+            if (!Table.ByValue.TryGetValue(value, out var result))
             {
                 return defaultValue;
             }
@@ -278,7 +238,7 @@ namespace LeanEnum
                 return false;
             }
 
-            return _fromValue.Value.TryGetValue(value, out result);
+            return Table.ByValue.TryGetValue(value, out result);
         }
 
         /// <summary>
@@ -339,7 +299,7 @@ namespace LeanEnum
         /// <param name="smartEnums">A collection of <see cref="SmartEnum{TEnum, TValue}"/> values to compare to this instance.</param>
         /// <returns>A executor object to execute a supplied action.</returns>
         public SmartEnumThen<TEnum, TValue> When(params SmartEnum<TEnum, TValue>[] smartEnums) =>
-            new SmartEnumThen<TEnum, TValue>(smartEnums.Contains(this), false, this);
+            new SmartEnumThen<TEnum, TValue>(Array.IndexOf(smartEnums, this) >= 0, false, this);
 
         /// <summary>
         /// When this instance is one of the specified <see cref="SmartEnum{TEnum, TValue}"/> parameters.

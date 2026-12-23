@@ -7,7 +7,6 @@ using Xunit;
 
 namespace LeanEnum.FlagEnum.UnitTests
 {
-    [AllowNegativeInputValues]
     public class AllowNegativeAttributeTest : SmartFlagEnum<AllowNegativeAttributeTest>
     {
         public static readonly AllowNegativeAttributeTest One = new AllowNegativeAttributeTest(nameof(One), 1);
@@ -16,6 +15,8 @@ namespace LeanEnum.FlagEnum.UnitTests
         public AllowNegativeAttributeTest(string name, int value) : base(name, value)
         {
         }
+
+        protected override bool AllowNegativeInputValues => true;
     }
 
     public class AllowNegativeAttributeTestNoAttribute : SmartFlagEnum<AllowNegativeAttributeTestNoAttribute>

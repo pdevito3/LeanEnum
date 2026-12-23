@@ -50,7 +50,7 @@ namespace LeanEnum.Core
         /// <param name="smartEnums">A collection of <see cref="SmartEnum{TEnum, TValue}"/> values to compare to this instance.</param>
         /// <returns>A executor object to execute a supplied action.</returns>
         public SmartEnumThen<TEnum, TValue> When(params ISmartEnum[] smartEnums) =>
-            new SmartEnumThen<TEnum, TValue>(isMatch: smartEnums.Contains(smartEnum), stopEvaluating: stopEvaluating, smartEnum: smartEnum);
+            new SmartEnumThen<TEnum, TValue>(isMatch: Array.IndexOf(smartEnums, smartEnum) >= 0, stopEvaluating: stopEvaluating, smartEnum: smartEnum);
 
         /// <summary>
         /// When this instance is one of the specified <see cref="SmartEnum{TEnum, TValue}"/> parameters.

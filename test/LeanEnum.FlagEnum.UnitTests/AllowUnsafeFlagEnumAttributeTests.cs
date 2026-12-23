@@ -35,7 +35,6 @@ namespace LeanEnum.FlagEnum.UnitTests
         }
     }
 
-    [AllowUnsafeFlagEnumValues]
     public class SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues : SmartFlagEnum<SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues>
     {
         public static readonly SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues One = new SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues(nameof(One), 1);
@@ -46,6 +45,8 @@ namespace LeanEnum.FlagEnum.UnitTests
         public SmartTestAttributeUnsafeDoesNotContainPowOfTwoValues(string name, int value) : base(name, value)
         {
         }
+
+        protected override bool AllowUnsafeFlagEnumValues => true;
     }
 
     public class SmartTestAttributePowerOfTwoValuesStartAboveOne : SmartFlagEnum<SmartTestAttributePowerOfTwoValuesStartAboveOne>
