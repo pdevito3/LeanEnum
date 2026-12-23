@@ -79,6 +79,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LeanEnum.Analyzers", "src\L
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LeanEnum.Analyzers.UnitTests", "test\LeanEnum.Analyzers.UnitTests\LeanEnum.Analyzers.UnitTests.csproj", "{B9212843-4A16-456F-AF7F-9F9E8848559E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LeanEnum.ModelBinding.UnitTests", "test\LeanEnum.ModelBinding.UnitTests\LeanEnum.ModelBinding.UnitTests.csproj", "{9B95B604-36D1-40F2-8179-72C2547A7CC9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -197,6 +199,10 @@ Global
 		{B9212843-4A16-456F-AF7F-9F9E8848559E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B9212843-4A16-456F-AF7F-9F9E8848559E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B9212843-4A16-456F-AF7F-9F9E8848559E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9B95B604-36D1-40F2-8179-72C2547A7CC9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9B95B604-36D1-40F2-8179-72C2547A7CC9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9B95B604-36D1-40F2-8179-72C2547A7CC9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9B95B604-36D1-40F2-8179-72C2547A7CC9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -231,6 +237,7 @@ Global
 		{BFA70B8E-2F36-43E4-888C-E979B9E78238} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 		{C74BDA57-A77A-47F2-922A-43ED051385AC} = {FA199ECB-5F29-442A-AAC6-91DBCB7A5A04}
 		{B9212843-4A16-456F-AF7F-9F9E8848559E} = {79268877-BBEF-4DE2-B8D9-697F21933159}
+		{9B95B604-36D1-40F2-8179-72C2547A7CC9} = {79268877-BBEF-4DE2-B8D9-697F21933159}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {46896DE3-41B8-442F-A6FB-6AC9F11CCBCE}

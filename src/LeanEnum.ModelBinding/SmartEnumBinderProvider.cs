@@ -11,7 +11,7 @@ namespace LeanEnum.ModelBinding
             if (context is null)
                 throw new ArgumentNullException(nameof(context));
 
-            if (TypeUtil.IsDerived(context.Metadata.ModelType, typeof(SmartEnum<,>)))
+            if (SmartEnumType.TryGet(context.Metadata.ModelType, out var type) && !type.IsFlag)
                 return new BinderTypeModelBinder(typeof(SmartEnumModelBinder));
 
             return null;

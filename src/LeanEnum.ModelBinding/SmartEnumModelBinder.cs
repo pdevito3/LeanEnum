@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
-using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 
 namespace LeanEnum.ModelBinding
@@ -14,7 +14,7 @@ namespace LeanEnum.ModelBinding
 
             Type modelType = bindingContext.ModelMetadata.ModelType;
 
-            if (!TypeUtil.IsDerived(modelType, typeof(SmartEnum<,>)))
+            if (!SmartEnumType.TryGet(modelType, out var smartEnumType) || smartEnumType.IsFlag)
                 throw new ArgumentException($"{modelType} is not a SmartEnum");
 
             string propertyName = bindingContext.ModelName;
@@ -29,25 +29,27 @@ namespace LeanEnum.ModelBinding
             if (string.IsNullOrEmpty(enumKeyName))
                 return Task.CompletedTask;
 
-            // Create smart enum instance from enum key name by calling the FromName static method on the SmartEnum Class
-            Type baseSmartEnumType = TypeUtil.GetTypeFromGenericType(modelType, typeof(SmartEnum<,>));
-            foreach (MethodInfo methodInfo in baseSmartEnumType.GetMethods())
-            {
-                if (methodInfo.Name == "FromName")
-                {
-                    ParameterInfo[] methodsParams = methodInfo.GetParameters();
-                    if (methodsParams.Length == 2 &&
-                        methodsParams[0].ParameterType == typeof(string) &&
-                        methodsParams[1].ParameterType == typeof(bool))
-                    {
-                        var enumObj = methodInfo.Invoke(null, new object[] { enumKeyName, true });
-                        bindingContext.Result = ModelBindingResult.Success(enumObj);
-                        return Task.CompletedTask;
-                    }
-                }
-            }
-            bindingContext.ModelState.TryAddModelError(propertyName, $"unable to call FromName on the SmartEnum of type {modelType}");
+            bindingContext.Result = ModelBindingResult.Success(smartEnumType.Accept(new FindByName(enumKeyName)));
             return Task.CompletedTask;
+        }
+
+        private sealed class FindByName : ISmartEnumVisitor<object>
+        {
+            private readonly string _name;
+
+            public FindByName(string name) => _name = name;
+
+            public object Visit<
+                [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>()
+                where TEnum : SmartEnum<TEnum, TValue>
+                where TValue : IEquatable<TValue>, IComparable<TValue> =>
+                SmartEnum<TEnum, TValue>.FromName(_name, ignoreCase: true);
+
+            public object VisitFlag<
+                [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>()
+                where TEnum : SmartFlagEnum<TEnum, TValue>
+                where TValue : IEquatable<TValue>, IComparable<TValue> =>
+                throw new NotSupportedException();
         }
     }
 }
