@@ -1,6 +1,7 @@
 namespace LeanEnum.ProtoBufNet
 {
     using System;
+    using System.Diagnostics.CodeAnalysis;
     using ProtoBuf;
 
     /// <summary>
@@ -9,7 +10,8 @@ namespace LeanEnum.ProtoBufNet
     /// <typeparam name="TEnum"></typeparam>
     /// <typeparam name="TValue"></typeparam>
     [ProtoContract]
-    public class SmartEnumNameSurrogate<TEnum, TValue>
+    public class SmartEnumNameSurrogate<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>
         where TEnum : SmartEnum<TEnum, TValue>
         where TValue : struct, IEquatable<TValue>, IComparable<TValue>
     {
