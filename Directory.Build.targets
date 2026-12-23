@@ -1,8 +1,8 @@
 <Project>
-	<PropertyGroup Condition="'$(IsAotCompatible)' != 'true'">
+	<PropertyGroup Condition="'$(IsAotCompatible)' != 'true' and '$(PublishAot)' != 'true'">
 		<!--
 			These packages get the enum type from a framework, which does not annotate it. An app that publishes one of
-			them with trimming still gets the warning.
+			them with trimming still gets the warning, and so does the Native AOT sample.
 		-->
 		<NoWarn>$(NoWarn);IL2067;IL2072;IL2087</NoWarn>
 	</PropertyGroup>
