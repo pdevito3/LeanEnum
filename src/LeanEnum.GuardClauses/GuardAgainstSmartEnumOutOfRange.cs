@@ -1,5 +1,6 @@
 using Ardalis.GuardClauses;
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 namespace LeanEnum.GuardClauses
 {
@@ -21,7 +22,8 @@ namespace LeanEnum.GuardClauses
         /// <exception cref="SmartEnumNotFoundException">Thrown when <paramref name="input" /> 
         /// is not a valid enum value, and no custom exception is provided.</exception>
         /// <exception cref="Exception">Thrown when a custom exception is provided by <paramref name="exceptionCreator" />.</exception>
-        public static TEnum SmartEnumOutOfRange<TEnum>(
+        public static TEnum SmartEnumOutOfRange<
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum>(
             this IGuardClause guardClause,
             int input,
             string message = null,
@@ -46,7 +48,8 @@ namespace LeanEnum.GuardClauses
         /// is not a valid enum value and no custom exception is provided.</exception>
         /// <exception cref="Exception">Thrown when a custom exception 
         /// is provided by <paramref name="exceptionCreator"/>.</exception>
-        public static TEnum SmartEnumOutOfRange<TEnum, TValue>(
+        public static TEnum SmartEnumOutOfRange<
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.NonPublicConstructors)] TEnum, TValue>(
             this IGuardClause guardClause,
             TValue input,
             string message = null,

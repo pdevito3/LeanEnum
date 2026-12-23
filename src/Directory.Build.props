@@ -1,5 +1,9 @@
 <Project>
 	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+	<PropertyGroup Condition="'$(TargetFramework)' != '' and '$(TargetFramework)' != 'netstandard2.0'">
+		<!-- Finds a TEnum type parameter that lost its DynamicallyAccessedMembers attribute. -->
+		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+	</PropertyGroup>
 	<ItemGroup Condition="'$(IsAnalyzersProject)' != 'true'">
 		<Compile Include="$(MSBuildThisFileDirectory)Shared\*.cs" LinkBase="Shared" />
 	</ItemGroup>
