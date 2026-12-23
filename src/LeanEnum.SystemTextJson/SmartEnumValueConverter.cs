@@ -101,7 +101,7 @@ namespace LeanEnum.SystemTextJson
             if (typeof(TValue) == typeof(string))
                 return (TValue)(object)reader.GetString();
 
-            throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).Name} is not supported.");
+            throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).GetShortName()} is not supported.");
         }
 
         /// <summary>
@@ -160,7 +160,7 @@ namespace LeanEnum.SystemTextJson
             if (typeof(TValue) == typeof(string))
                 return (TValue)(object)reader.GetString();
 
-            throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).Name} is not supported.");
+            throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).GetShortName()} is not supported.");
         }
     }
 }

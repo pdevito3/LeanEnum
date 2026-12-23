@@ -46,7 +46,7 @@ namespace LeanEnum.Dapper.IntegrationTests
             connection.Open();
             if (connection.State != ConnectionState.Open) throw new InvalidOperationException("should be open!");
 
-            var tableName = enumValue.GetType().Name;
+            const string tableName = "TestObjects";
             var columnName = nameof(TestObject<TEnum>.Enum);
 
             connection.Execute($"CREATE TABLE {tableName} ({columnName} {columnType} NOT NULL);");

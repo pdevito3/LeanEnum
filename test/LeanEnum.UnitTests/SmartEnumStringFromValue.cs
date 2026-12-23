@@ -39,7 +39,7 @@ namespace LeanEnum.UnitTests
 
             action.Should()
             .ThrowExactly<SmartEnumNotFoundException>()
-            .WithMessage($"No {typeof(TestStringEnum).Name} with Value {value} found.");
+            .WithMessage($"No {nameof(TestStringEnum)} with Value {value} found.");
 
         }
 

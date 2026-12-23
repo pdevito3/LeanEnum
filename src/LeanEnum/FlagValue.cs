@@ -76,7 +76,7 @@ internal static class FlagValue
         else if (typeof(TValue) == typeof(decimal))
             max = decimal.MaxValue;
         else
-            throw new NotSupportedException(typeof(TValue).Name);
+            throw new NotSupportedException(typeof(TValue).GetShortName());
 
         return (TValue)max;
     }

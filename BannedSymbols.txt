@@ -1,0 +1,2 @@
+N:System.Reflection;Use a source generator.
+T:System.Activator;Use a factory or a source generator.

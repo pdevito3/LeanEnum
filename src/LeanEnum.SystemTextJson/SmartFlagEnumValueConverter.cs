@@ -83,7 +83,7 @@ where TValue: struct, IEquatable<TValue>, IComparable<TValue>
             throw new JsonException($"Error converting token '{reader.TokenType}' to a smart flag enum.", ex);
         }
 
-        throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).Name} is not supported.");
+        throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).GetShortName()} is not supported.");
     }
 
     /// <summary>

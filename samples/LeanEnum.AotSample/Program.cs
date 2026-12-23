@@ -44,7 +44,7 @@ static string Attempt(Func<string> read)
     }
     catch (Exception exception)
     {
-        return exception.GetType().Name;
+        return exception.GetType().ToString();
     }
 }
 

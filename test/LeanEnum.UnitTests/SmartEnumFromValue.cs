@@ -31,7 +31,7 @@
 
             action.Should()
             .ThrowExactly<SmartEnumNotFoundException>()
-            .WithMessage($"No {typeof(TestEnum).Name} with Value {value} found.");
+            .WithMessage($"No {nameof(TestEnum)} with Value {value} found.");
 
         }
 

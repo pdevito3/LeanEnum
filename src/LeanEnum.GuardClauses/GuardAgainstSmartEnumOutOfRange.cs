@@ -62,7 +62,7 @@ namespace LeanEnum.GuardClauses
                 return result;
             }
 
-            var exceptionMessage = message ?? $"The value '{input}' is not a valid {typeof(TEnum).Name}.";
+            var exceptionMessage = message ?? $"The value '{input}' is not a valid {typeof(TEnum).GetShortName()}.";
             throw exceptionCreator?.Invoke() ?? new SmartEnumNotFoundException(exceptionMessage);
         }
     }

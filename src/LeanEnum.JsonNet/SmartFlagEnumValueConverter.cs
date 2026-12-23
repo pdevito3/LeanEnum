@@ -51,7 +51,7 @@ where TValue: struct, IEquatable<TValue>, IComparable<TValue>
         }
         catch (Exception ex)
         {
-            throw new JsonSerializationException($"Error converting {reader.Value ?? "Null"} to {objectType.Name}.", ex);
+            throw new JsonSerializationException($"Error converting {reader.Value ?? "Null"} to {objectType.GetShortName()}.", ex);
         }
     }
 

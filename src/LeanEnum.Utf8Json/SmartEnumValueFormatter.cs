@@ -52,7 +52,7 @@ namespace LeanEnum.Utf8Json
             else if (typeof(TValue) == typeof(double))
                 writer.WriteDouble((double)(object)value.Value);
             else
-                throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).Name} is not supported.");
+                throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).GetShortName()} is not supported.");
         }
 
         /// <summary>
@@ -93,7 +93,7 @@ namespace LeanEnum.Utf8Json
                 return (TValue)(object)reader.ReadSingle();
             if (typeof(TValue) == typeof(double))
                 return (TValue)(object)reader.ReadDouble();
-            throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).Name} is not supported.");
+            throw new ArgumentOutOfRangeException(typeof(TValue).ToString(), $"{typeof(TValue).GetShortName()} is not supported.");
         }
     }
 }
