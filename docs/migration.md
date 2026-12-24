@@ -96,7 +96,8 @@ A factory method must be private and static. Only the initializers of public sta
   - a delegate, a local function, another operator, an instance field initializer or the override of a virtual method
   - the call of a base constructor that the code does not write, for example in `class Circle : Shape { }`
   - the static fields and the static constructor of a nested type
-  - the `GetEnumerator` method that a `foreach` statement calls
+  - a method that a statement calls without a visible call: `GetEnumerator` in `foreach`, `Dispose` in `using`, and `Deconstruct`
+  - a property setter in a deconstruction, or an assignment to a property that returns a reference
   - code in other types, such as a base class of the enum
 - `LE002` does not find two enums whose static constructors use each other. Such enums can have an incomplete `List`.
 - Neither rule sees `new T()` in a generic factory method. `LE002` does not know that it creates a member, and `LE003` accepts it in any place.
@@ -227,7 +228,7 @@ Access.TryFromValueToString(5, out var names);
 
 A call in `OnModelCreating` does not compile (`CS1929`). Upstream read the CLR properties of each entity type by reflection there. EF Core has no public API that gives the same list. Call the method in `ConfigureConventions`.
 
-**Before you move the call, find each public smart enum property without a setter in your entity types, and name it in `OnModelCreating` with `.Property(...)`.** EF Core then reads and writes the column through the backing field or the constructor parameter. This applies to each of these forms:
+**Before you move the call, find each public smart enum property without a setter in your entity types, and name it in `OnModelCreating` with `.Property(...)`.** EF Core then reads and writes the column through the backing field or the constructor parameter. Do not name a computed property, such as `Status => Id > 1 ? Status.Open : Status.Closed`, because EF Core then throws an exception. If the name of the backing field does not match the property, also give the field with `.HasField("...")`. The instruction applies to each of these forms:
 
 - `Status => _status`
 - `Status { get; }`, also if a constructor parameter sets it
