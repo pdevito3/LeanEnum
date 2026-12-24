@@ -19,12 +19,16 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: 10.0.x
+        dotnet-version: |
+          10.0.x
+          11.0.x
     - name: Build
       run: dotnet build LeanEnum.sln --configuration Release
     - name: Test
       run: dotnet test LeanEnum.sln --configuration Release --no-build
     - name: Publish and run the Native AOT sample
       run: |
-        dotnet publish samples/LeanEnum.AotSample --configuration Release --output "$RUNNER_TEMP/aot"
-        "$RUNNER_TEMP/aot/LeanEnum.AotSample"
+        for framework in net10.0 net11.0; do
+          dotnet publish samples/LeanEnum.AotSample --configuration Release --framework "$framework" --output "$RUNNER_TEMP/aot/$framework"
+          "$RUNNER_TEMP/aot/$framework/LeanEnum.AotSample"
+        done

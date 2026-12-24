@@ -74,7 +74,7 @@ Install-Package LeanEnum.GuardClauses
 
 ## Target frameworks
 
-The packages target .NET 8, .NET 10 and .NET Standard 2.0. `LeanEnum.EFCore` targets .NET 8 (EF Core 8) and .NET 10 (EF Core 10).
+The packages target .NET 8, .NET 10, .NET 11 and .NET Standard 2.0. `LeanEnum.EFCore` targets .NET 8 (EF Core 8), .NET 10 (EF Core 10) and .NET 11 (EF Core 11).
 
 ## Usage
 

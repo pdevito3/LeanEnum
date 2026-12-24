@@ -7,7 +7,7 @@
 		<!-- This fork has no public repository yet. Source Link would record the upstream URL from the git remote. -->
 		<EnableSourceLink>false</EnableSourceLink>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
-		<TargetFrameworks>net8.0;net10.0;netstandard2.0</TargetFrameworks>
+		<TargetFrameworks>net8.0;net10.0;net11.0;netstandard2.0</TargetFrameworks>
 		<!-- <TreatWarningsAsErrors>true</TreatWarningsAsErrors> -->
 		<AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
 		<Version>0.1.0</Version>

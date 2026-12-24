@@ -12,7 +12,7 @@ Replace each package reference and namespace. The type names, such as `SmartEnum
 | `Ardalis.SmartEnum.<Package>` | `LeanEnum.<Package>` |
 | `SmartEnum.EFCore` (namespace) | `LeanEnum.EFCore` |
 
-The packages do not target .NET 6 or .NET 7. They target .NET 8, .NET 10 and .NET Standard 2.0. `LeanEnum.EFCore` uses EF Core 8 on .NET 8 and EF Core 10 on .NET 10.
+The packages do not target .NET 6 or .NET 7. They target .NET 8, .NET 10, .NET 11 and .NET Standard 2.0. `LeanEnum.EFCore` uses EF Core 8 on .NET 8, EF Core 10 on .NET 10 and EF Core 11 on .NET 11.
 
 ## Declare each member in the enum
 
