@@ -6,7 +6,7 @@ The type names and most of the API are the same. These are the main differences:
 
 - The library does not use reflection to find enum members or to create converters and formatters.
 - The core package and `LeanEnum.SystemTextJson` work with trimming, and with Native AOT in an app that targets .NET 10 or later.
-- `SmartFlagEnum` lookups and the EF Core converter allocate less memory. On .NET 10, `FromValue` for two flags allocates 88 bytes, and upstream allocates about 20,200. A read through the converter allocates 24 bytes in place of 208. Lookups by name and value in a `SmartEnum` allocate nothing on both sides. To compare the two libraries on your machine, run [`benchmarks/LeanEnum.Comparison/run.sh`](benchmarks/LeanEnum.Comparison/run.sh).
+- `SmartFlagEnum` lookups and the EF Core converter are faster and allocate less memory. See [Performance](#performance).
 - An analyzer reports enum declarations that the library cannot support. See [Declaration rules](#declaration-rules).
 
 To move from Ardalis.SmartEnum, see the [migration guide](docs/migration.md).
@@ -15,6 +15,7 @@ To move from Ardalis.SmartEnum, see the [migration guide](docs/migration.md).
 
 - [Table Of Contents](#table-of-contents)
 - [SmartEnum](#smart-enum)
+- [Performance](#performance)
 - [Install](#install)
   * [Target frameworks](#target-frameworks)
 - [Usage](#usage)
@@ -46,6 +47,30 @@ To move from Ardalis.SmartEnum, see the [migration guide](docs/migration.md).
 # Smart Enum
 
 An implementation of a [type-safe object-oriented alternative](https://codeblog.jonskeet.uk/2006/01/05/classenum/) to [C# enum](https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/enum).
+
+# Performance
+
+This table compares LeanEnum 1.0.0 with Ardalis.SmartEnum 8.2.0 on .NET 10:
+
+| Operation | Ardalis.SmartEnum | LeanEnum | Speedup |
+|---|---|---|---|
+| `SmartFlagEnum.FromValue`, 2 flags | 50,750 ns, 20,205 B | 39 ns, 88 B | more than 1,000x |
+| `SmartFlagEnum.DeserializeValue` | 18,219 ns, 9,080 B | 3.7 ns, 0 B | more than 4,000x |
+| `SmartFlagEnum.FromValueToString` | 72,383 ns, 20,462 B | 96 ns, 208 B | more than 200x |
+| `SmartFlagEnum.List.Count` | 31 ns, 112 B | 4.7 ns, 0 B | about 6x |
+| EF Core, database value to enum | 144 ns, 208 B | 13 ns, 24 B | about 10x |
+| First `List` of an enum, after the first enum in the process | 673 µs | 389 µs | about 1.7x |
+
+Ardalis.SmartEnum finds the members of a flag enum again, by reflection, on each of these calls. LeanEnum records each member when its constructor runs, builds the lookup tables one time, and then reads them.
+
+These operations have no measurable difference, because both libraries read a cached table:
+
+- `FromName`, `TryFromName`, `FromValue` and `List` of a `SmartEnum`
+- JSON reads and writes with `System.Text.Json`
+
+The first lookup in a process also has no clear difference, because its time varies too much between runs.
+
+The values are medians of 10 runs for each library, in alternate order, on an Apple M1 Max. Other programs used the computer at the same time, so the times are approximate. The speedups are rounded down, and two separate measurements support them. To measure on your computer, run [`benchmarks/LeanEnum.Comparison/run.sh`](benchmarks/LeanEnum.Comparison/run.sh).
 
 # Install
 
