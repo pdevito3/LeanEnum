@@ -324,6 +324,7 @@ public class SmartEnumMemberAnalyzerTests
     [InlineData("""{ Extra.Add({|LE003:new Color(name, 9)|}); return new(name, value); }""")]
     [InlineData("""{ var hidden = {|LE003:new Color("None", 0)|}; return new(name, value); }""")]
     [InlineData("""{ _ = {|LE003:new Color("None", 0)|}; return new(name, value); }""")]
+    [InlineData("""{ Func<Color> later = () => {|LE003:new Color("None", 0)|}; return new(name, value); }""")]
     [InlineData("""=> new(name, {|LE003:new Color("None", 0)|}.Value);""")]
     [InlineData("""=> {|LE003:new Color("None", 0)|} switch { _ => new(name, value) };""")]
     public Task AcceptsOnlyTheResultOfFactoryMethod(string body) => Verify($$"""
@@ -335,6 +336,40 @@ public class SmartEnumMemberAnalyzerTests
             private Color(string name, int value) : base(name, value) { }
             private static Color Create(string name, int value) {{body}}
             private sealed class Shade : Color { public Shade() : base("Shade", 3) { } }
+        }
+        """);
+
+    [Theory]
+    [InlineData("""static Color() { Blue = (Box){|LE003:new Color("X", 9)|}; }""")]
+    [InlineData("""static Color() { Blue += {|LE003:new Color("X", 9)|}; }""")]
+    [InlineData("""public static readonly Color Green = Make().First(); private static IEnumerable<Color> Make() { yield return {|LE003:new Color("X", 9)|}; }""")]
+    [InlineData("""static Color() { {|CS8132:(Red, Blue) = (new("Red", 1), new Color("Blue", 2), {|LE003:new Color("X", 9)|})|}; }""")]
+    public Task ReportsInstanceThatIsNotTheAssignedValue(string code) => Verify($$"""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", 1);
+            public static readonly Color Blue;
+            {{code}}
+            internal Color(string name, int value) : base(name, value) { }
+            public static Color operator +(Color left, Color right) => Red;
+        }
+        public sealed class Box
+        {
+            public static implicit operator Box(Color color) => new();
+            public static implicit operator Color(Box box) => Color.Red;
+        }
+        """);
+
+    [Fact]
+    public Task ReportsFactoryMethodInOtherType() => Verify("""
+        public sealed class Color : SmartEnum<Color>
+        {
+            public static readonly Color Red = new("Red", 1);
+            internal Color(string name, int value) : base(name, value) { }
+        }
+        public static class Other
+        {
+            private static Color Create() => {|LE003:new("X", 9)|};
         }
         """);
 

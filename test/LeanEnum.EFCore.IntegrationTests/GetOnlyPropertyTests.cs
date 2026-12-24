@@ -75,6 +75,35 @@ public sealed class GetOnlyPropertyTests : IDisposable
     }
 
     [Fact]
+    public void ReadsAndWritesPropertyWhoseBackingFieldTheModelNames()
+    {
+        CreateDatabaseOfUpstream();
+        using (var db = OpenShifts())
+        {
+            var shift = new Shift();
+            shift.MoveTo(Weekday.Tuesday);
+            db.Add(shift);
+            db.SaveChanges();
+        }
+
+        using (var db = OpenShifts())
+        {
+            db.Rows.OrderBy(shift => shift.Id).AsEnumerable().Select(shift => shift.Day)
+                .Should().Equal(Weekday.Friday, Weekday.Tuesday);
+        }
+    }
+
+    [Fact]
+    public void RejectsNamedPropertyWithoutMatchingBackingField()
+    {
+        using var db = new ModelContext<Shift>(
+            _path, configureModel: model => model.Entity<Shift>().Property(shift => shift.Day));
+
+        db.Invoking(context => context.Model).Should().Throw<InvalidOperationException>()
+            .WithMessage("No backing field could be found*");
+    }
+
+    [Fact]
     public void DoesNotMapPropertyWithBackingFieldThatTheModelDoesNotName() => ShouldMapOnlyId<Order>();
 
     [Fact]
@@ -124,6 +153,20 @@ public sealed class GetOnlyPropertyTests : IDisposable
 
     private ModelContext<Visit> OpenVisits() =>
         new(_path, configureModel: model => model.Entity<Visit>().Property(visit => visit.Day));
+
+    private ModelContext<Shift> OpenShifts() =>
+        new(_path, configureModel: model => model.Entity<Shift>().Property(shift => shift.Day).HasField("_current"));
+
+    private sealed class Shift
+    {
+        private Weekday _current = Weekday.Monday;
+
+        public int Id { get; set; }
+
+        public Weekday Day => _current;
+
+        public void MoveTo(Weekday day) => _current = day;
+    }
 
     private sealed class Order
     {

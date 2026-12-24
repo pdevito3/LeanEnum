@@ -127,7 +127,9 @@ public sealed class SmartEnumMemberAnalyzer : DiagnosticAnalyzer
             IAssignmentOperation assignment and not ICompoundAssignmentOperation =>
                 FindTargets(assignment).Prepend(assignment.Target),
             ITupleOperation tuple =>
-                FindTargets(tuple).OfType<ITupleOperation>().Select(target => target.Elements[tuple.Elements.IndexOf(value)]),
+                // The tuples have different lengths while the code does not compile.
+                FindTargets(tuple).OfType<ITupleOperation>()
+                    .SelectMany(target => target.Elements.Skip(tuple.Elements.IndexOf(value)).Take(1)),
             _ => Enumerable.Empty<IOperation>(),
         };
     }
