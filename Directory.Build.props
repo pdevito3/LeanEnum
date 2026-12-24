@@ -4,13 +4,14 @@
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 		<Authors>LeanEnum contributors</Authors>
 		<Copyright>Copyright (c) 2017 Steve Smith, and LeanEnum contributors</Copyright>
-		<!-- This fork has no public repository yet. Source Link would record the upstream URL from the git remote. -->
-		<EnableSourceLink>false</EnableSourceLink>
+		<RepositoryUrl>https://github.com/pdevito3/LeanEnum</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<!-- A local clone can have the upstream repository as its git remote. Source Link would record that URL. -->
+		<EnableSourceLink Condition="'$(GITHUB_ACTIONS)' != 'true'">false</EnableSourceLink>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
 		<TargetFrameworks>net8.0;net10.0;net11.0;netstandard2.0</TargetFrameworks>
 		<!-- <TreatWarningsAsErrors>true</TreatWarningsAsErrors> -->
 		<AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
-		<Version>0.1.0</Version>
 		<LangVersion>11</LangVersion>
 		<Features>strict</Features>
 		<!-- Keeps local directory names out of the published assemblies. -->
